@@ -25,7 +25,11 @@ class ShopeeCollector:
             response.raise_for_status()
             payload = response.json()
         except (requests.RequestException, ValueError) as exc:
-            raise IntegrationError("shopee", "search", retryable=True) from exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            retryable = isinstance(exc, requests.RequestException) and (
+                status is None or status == 429 or status >= 500
+            )
+            raise IntegrationError("shopee", "search", retryable=retryable) from exc
         if not isinstance(payload, dict) or payload.get("errors"):
             raise IntegrationError("shopee", "search")
         nodes = payload.get("data", {}).get("productOfferV2", {}).get("nodes", [])

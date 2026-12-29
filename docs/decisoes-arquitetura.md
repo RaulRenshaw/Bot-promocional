@@ -25,3 +25,9 @@ Erros de transporte ou resposta inválida de Shopee/Telegram agora viram `Integr
 ## Fora do escopo desta etapa
 
 Frontend, autenticação, autorização, fila, retentativas reais, limite diário efetivo, migrações, PostgreSQL e integrações novas ficam para etapas posteriores. O worker ainda publica ofertas automaticamente; não usar em operação real antes de implementar controles de pausa/aprovação e validar integrações com credenciais autorizadas.
+
+## Mercado Livre
+
+O coletor usa a busca de anúncios do marketplace para obter resultados públicos. A documentação atual de criação de aplicações informa que APIs de afiliados não estão disponíveis. Por esse motivo, a busca retorna `Offer` somente quando `MELI_AFFILIATE_URL_TEMPLATE` contém um formato oficial fornecido/autorizado para a conta e `{item_id}`. O coletor nunca converte o permalink de anúncio em link afiliado. Sem essa configuração, a integração não envia anúncios ao motor de pontuação/publicação.
+
+Consulta oficial: [Itens e buscas](https://developers.mercadolivre.com.br/pt_br/servicos-gerenciamento-de-contatos/itens-e-buscas). Limite oficial de afiliados: [Criar aplicação](https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos/crie-uma-aplicacao-no-mercado-livre).

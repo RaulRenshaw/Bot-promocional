@@ -10,8 +10,9 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 1. Crie e ative um ambiente virtual.
 2. `pip install -r requirements.txt`
 3. Copie `.env.example` para `.env` e preencha as credenciais.
-4. Execute `python run_worker.py` para iniciar a coleta/publicação.
-5. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/docs`.
+4. Execute `alembic upgrade head` para criar/atualizar o esquema do banco.
+5. Execute `python run_worker.py` para iniciar a coleta/publicação.
+6. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/docs`.
 
 ## Configuração e arquitetura
 - `APP_ENV` aceita `development`, `test` ou `production`; por padrão, a API usa reload apenas em desenvolvimento.
@@ -20,13 +21,17 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 - A configuração fica em `app/config.py`; erros comuns e logging compartilhado ficam em `app/core/`.
 - Não coloque credenciais em `.env.example` nem em arquivos versionados. `.env` é local e ignorado pelo Git.
 - Consulte `docs/decisoes-arquitetura.md` para limites e decisões desta etapa.
+- O esquema é versionado com Alembic. API e worker recusam iniciar se as migrações estiverem pendentes.
+- Para PostgreSQL, instale/execute um servidor e defina `DATABASE_URL`; SQLite continua como padrão local.
 
 ## Estado das integrações
-- Shopee: adaptador migrado do `botNovo.py`; validar credenciais e resposta atual da API antes de produção.
-- Mercado Livre: estrutura criada, falta habilitar e implementar o fluxo oficial de afiliados disponível para a conta.
-- Amazon: estrutura criada, falta acesso aprovado à Product Advertising API e configuração de afiliado.
+- Shopee: usa a Open API de Afiliados GraphQL; credenciais, permissões, paginação e resposta real ainda precisam ser validadas com a conta.
+- Mercado Livre: busca pública de anúncios implementada pela API documentada. A documentação atual informa que APIs de afiliados não estão disponíveis; por isso, resultados não entram no fluxo de publicação sem uma URL oficial autorizada para a conta em `MELI_AFFILIATE_URL_TEMPLATE`. Não use URL comum de anúncio como link afiliado.
+- Amazon: coletor preparado para Creators API; exige conta Associates aceita, acesso aprovado, novas credenciais e Partner Tag brasileiro. As antigas chaves PA-API não são usadas.
 - Telegram: publicação automática implementada.
 - WhatsApp e Instagram: próximos adaptadores; usar APIs oficiais e respeitar permissões, políticas e limites.
+
+Consulte `docs/integracoes-marketplaces.md` para detalhes e pendências de validação por marketplace.
 
 ## Importante
 A pontuação atual mede completude e qualidade básica dos dados. Ela **não comprova desconto**. Para classificar desconto real, será necessário armazenar histórico de preços confiável. O worker inicial também não deve ser considerado pronto para produção: faltam limites globais por dia, fila de tarefas, retentativas com backoff, autenticação do dashboard, testes e observabilidade.

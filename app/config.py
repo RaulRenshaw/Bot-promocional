@@ -16,7 +16,14 @@ class Settings(BaseSettings):
     shopee_app_id: str = ""
     shopee_secret: str = ""
     meli_access_token: str = ""
+    # Optional operator-provided official affiliate link pattern. No default.
+    meli_affiliate_url_template: str = ""
     amazon_partner_tag: str = ""
+    amazon_creator_credential_id: str = ""
+    amazon_creator_credential_secret: str = ""
+    amazon_creator_version: Literal["3.1", "3.2", "3.3"] = "3.1"
+    amazon_marketplace: str = "www.amazon.com.br"
+    # Legacy PA-API credentials are retained only for local config compatibility.
     amazon_access_key: str = ""
     amazon_secret_key: str = ""
     database_url: str = "sqlite:///./promobot.db"
