@@ -1,0 +1,14 @@
+from dataclasses import dataclass
+from typing import Protocol
+
+@dataclass
+class Offer:
+    marketplace: str
+    external_id: str
+    title: str
+    price: float
+    image_url: str | None
+    affiliate_url: str
+
+class Collector(Protocol):
+    def search(self, keyword: str) -> list[Offer]: ...
