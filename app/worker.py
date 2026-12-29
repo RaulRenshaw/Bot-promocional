@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import select, func
 
 from app.config import settings
 from app.db import SessionLocal
@@ -9,17 +10,43 @@ from app.collectors.amazon import AmazonCollector
 from app.services.scoring import evaluate_offer
 from app.services.content import build_caption
 from app.publishers.telegram import publish_photo
+from app.publishers.meta import publish_instagram, publish_whatsapp
 from app.core.errors import IntegrationError
 from app.repositories.catalog import ChannelRepository, MarketplaceRepository, ProductRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.publications import PublicationRepository
+from app.models import Publication, AutomationJob
 
 logger = logging.getLogger(__name__)
 
 COLLECTORS = [ShopeeCollector(), MercadoLivreCollector(), AmazonCollector()]
 
+
+def run_collection_job() -> dict:
+    with SessionLocal() as db:
+        job = AutomationJob(job_type="collection", status="running", started_at=datetime.now(timezone.utc), attempts=1)
+        db.add(job)
+        db.commit()
+        job_id = job.id
+    try:
+        result = run_collection_cycle()
+        with SessionLocal() as db:
+            job = db.get(AutomationJob, job_id)
+            job.status = "succeeded"
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()
+        return result
+    except Exception as exc:
+        with SessionLocal() as db:
+            job = db.get(AutomationJob, job_id)
+            job.status = "failed"
+            job.last_error = type(exc).__name__
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()
+        raise
+
 def run_collection_cycle() -> dict:
-    found = accepted = published = 0
+    found = accepted = queued = 0
     seen_this_cycle: set[tuple[str, str]] = set()
     with SessionLocal() as db:
         for keyword in settings.terms:
@@ -89,25 +116,91 @@ def run_collection_cycle() -> dict:
                         db.commit()
                         continue
 
-                    ChannelRepository.ensure(db, "telegram")
-                    idempotency_key = f"{offer.marketplace}:{offer.external_id}:telegram:{offer_record.id}"
-                    if PublicationRepository.exists_for_key(db, idempotency_key):
-                        db.commit()
-                        continue
-                    try:
-                        publish_photo(offer.image_url, build_caption(offer))
-                        PublicationRepository.record(
-                            db, product_id=product.id, offer_id=offer_record.id, channel="telegram",
-                            status="published", idempotency_key=idempotency_key,
-                        )
-                        product.status = "published"
-                        published += 1
-                    except IntegrationError as exc:
-                        logger.warning("Telegram publication failed", extra={"event": "publication_failed", "context": {"product_id": product.id, "error_code": exc.code, "retryable": exc.retryable}})
-                        PublicationRepository.record(
-                            db, product_id=product.id, offer_id=offer_record.id, channel="telegram",
-                            status="failed", error=exc.code, idempotency_key=idempotency_key,
-                        )
-                        product.status = "publication_failed"
+                    channels = []
+                    if settings.telegram_token and settings.telegram_chat_id:
+                        channels.append("telegram")
+                    if (settings.whatsapp_access_token and settings.whatsapp_phone_number_id and
+                            settings.whatsapp_recipient and settings.whatsapp_template_name and
+                            settings.whatsapp_recipient_opted_in):
+                        channels.append("whatsapp")
+                    if settings.instagram_access_token and settings.instagram_user_id and offer.image_url:
+                        channels.append("instagram")
+                    for channel in channels:
+                        ChannelRepository.ensure(db, channel)
+                        idempotency_key = f"{offer.marketplace}:{offer.external_id}:{channel}:{offer_record.id}"
+                        if not PublicationRepository.exists_for_key(db, idempotency_key):
+                            PublicationRepository.record(
+                                db, product_id=product.id, offer_id=offer_record.id, channel=channel,
+                                status="queued", idempotency_key=idempotency_key,
+                            )
+                    product.status = "queued" if channels else "approved"
+                    if not channels:
+                        product.score_reasons = [*product.score_reasons, "no_publication_channel_configured"]
+                    queued += len(channels)
                     db.commit()
-        return {"found": found, "accepted": accepted, "published": published}
+        return {"found": found, "accepted": accepted, "queued": queued}
+
+
+def run_publication_cycle(batch_size: int = 25) -> dict:
+    """Publish due rows with durable status and bounded exponential retries."""
+    now = datetime.now(timezone.utc)
+    sent = failed = skipped = 0
+    with SessionLocal() as db:
+        # A process restart must not strand a row in its in-flight state.
+        stale_before = now - timedelta(minutes=10)
+        db.execute(
+            Publication.__table__.update()
+            .where(Publication.status == "processing", Publication.last_attempt_at < stale_before)
+            .values(status="retry", next_attempt_at=now, error="worker_interrupted")
+        )
+        db.commit()
+        published_today = db.scalar(select(func.count()).select_from(Publication).where(
+            Publication.status == "published", Publication.created_at >= now.replace(hour=0, minute=0, second=0, microsecond=0))) or 0
+        rows = db.scalars(select(Publication).where(
+            Publication.status.in_(["queued", "retry"]),
+            (Publication.next_attempt_at.is_(None) | (Publication.next_attempt_at <= now)),
+        ).order_by(Publication.created_at, Publication.id).limit(batch_size)).all()
+        for row in rows:
+            if settings.max_posts_per_day and published_today >= settings.max_posts_per_day:
+                skipped += 1
+                break
+            row.status = "processing"
+            row.attempts += 1
+            row.last_attempt_at = now
+            db.commit()
+            try:
+                product = row.product
+                offer = OfferRepository.get_by_id(db, row.offer_id) if row.offer_id else None
+                if offer is None:
+                    raise IntegrationError(row.channel, "offer_missing")
+                from app.collectors.base import Offer as CollectedOffer
+                content_offer = CollectedOffer(product.marketplace, product.external_id, product.title,
+                    offer.price, product.image_url, product.affiliate_url, offer.availability)
+                caption = build_caption(content_offer, row.channel)
+                if row.channel == "telegram":
+                    row.external_message_id = publish_photo(product.image_url, caption)
+                elif row.channel == "whatsapp":
+                    row.external_message_id = publish_whatsapp(caption)
+                elif row.channel == "instagram":
+                    row.external_message_id = publish_instagram(product.image_url, caption)
+                else:
+                    raise IntegrationError(row.channel, "unsupported_channel")
+                row.status = "published"
+                row.error = None
+                product.status = "published"
+                sent += 1
+                published_today += 1
+            except IntegrationError as exc:
+                row.error = exc.code
+                if exc.retryable and row.attempts < 5:
+                    row.status = "retry"
+                    row.next_attempt_at = now + timedelta(minutes=min(60, 2 ** row.attempts * 2))
+                else:
+                    row.status = "failed"
+                    row.product.status = "publication_failed"
+                    failed += 1
+                logger.warning("Publication attempt failed", extra={"event": "publication_failed", "context": {
+                    "publication_id": row.id, "channel": row.channel, "error_code": exc.code,
+                    "attempt": row.attempts, "retryable": exc.retryable}})
+            db.commit()
+    return {"published": sent, "failed": failed, "deferred": skipped}

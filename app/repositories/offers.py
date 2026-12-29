@@ -7,6 +7,10 @@ from app.models import AffiliateLink, Offer, PriceHistory, Product
 
 class OfferRepository:
     @staticmethod
+    def get_by_id(session: Session, offer_id: int) -> Offer | None:
+        return session.get(Offer, offer_id)
+
+    @staticmethod
     def record_observation(session: Session, product: Product, collected: CollectedOffer) -> Offer:
         product.title = collected.title[:500]
         product.price = collected.price

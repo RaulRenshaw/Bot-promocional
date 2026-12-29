@@ -11,8 +11,8 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 2. `pip install -r requirements.txt`
 3. Copie `.env.example` para `.env` e preencha as credenciais.
 4. Execute `alembic upgrade head` para criar/atualizar o esquema do banco.
-5. Execute `python run_worker.py` para iniciar a coleta/publicação.
-6. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/docs`.
+5. Execute `python run_worker.py` para iniciar a coleta e o processador da fila.
+6. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/` para o dashboard ou `/docs` para a API.
 
 ## Configuração e arquitetura
 - `APP_ENV` aceita `development`, `test` ou `production`; por padrão, a API usa reload apenas em desenvolvimento.
@@ -28,12 +28,44 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 - Shopee: usa a Open API de Afiliados GraphQL; credenciais, permissões, paginação e resposta real ainda precisam ser validadas com a conta.
 - Mercado Livre: busca pública de anúncios implementada pela API documentada. A documentação atual informa que APIs de afiliados não estão disponíveis; por isso, resultados não entram no fluxo de publicação sem uma URL oficial autorizada para a conta em `MELI_AFFILIATE_URL_TEMPLATE`. Não use URL comum de anúncio como link afiliado.
 - Amazon: coletor preparado para Creators API; exige conta Associates aceita, acesso aprovado, novas credenciais e Partner Tag brasileiro. As antigas chaves PA-API não são usadas.
-- Telegram: publicação automática implementada.
-- WhatsApp e Instagram: próximos adaptadores; usar APIs oficiais e respeitar permissões, políticas e limites.
+- Telegram: publicação automática pela fila persistente, com retentativa limitada.
+- WhatsApp: adaptador Cloud API; requer destinatário com opt-in, token e template aprovado com um parâmetro de corpo. Sem esses dados fica desativado.
+- Instagram: adaptador de publicação de imagem; requer conta profissional elegível, permissões, token e URL pública para a imagem.
 
 Consulte `docs/integracoes-marketplaces.md` para detalhes e pendências de validação por marketplace.
 Consulte `docs/motor-ofertas.md` para pesos, regras de republicação e interpretação da pontuação.
 Pesos do motor podem ser configurados por `SCORE_WEIGHT_*` no `.env` e devem somar 100; o resultado e seus motivos ficam persistidos e são retornados pela API.
 
 ## Importante
-A pontuação atual mede completude e qualidade básica dos dados. Ela **não comprova desconto**. Para classificar desconto real, será necessário armazenar histórico de preços confiável. O worker inicial também não deve ser considerado pronto para produção: faltam limites globais por dia, fila de tarefas, retentativas com backoff, autenticação do dashboard, testes e observabilidade.
+A pontuação atual mede qualidade e sinais observados. Ela **não comprova desconto**. O worker mantém uma fila no banco e retenta falhas temporárias até cinco vezes com backoff. O dashboard pede `ADMIN_API_KEY` quando configurada; em produção ela é obrigatória. Métricas de clique/conversão só aparecem quando importadas de fonte real ou registradas via endpoint autenticado.
+
+## Dashboard e endpoints operacionais
+
+- `GET /`: dashboard local, com produtos, publicações, fila e analytics.
+- `GET /health` e `GET /health/ready`: liveness e conexão com o banco.
+- `GET /dashboard/summary`, `/dashboard/products`, `/dashboard/publications`, `/dashboard/jobs` e `/dashboard/analytics`: dados do painel; envie `X-Admin-Key` se `ADMIN_API_KEY` estiver definida.
+- `POST /dashboard/analytics/metrics`: registra métricas observadas (`metric_name`, `value`, fonte e associação opcional).
+- A coleta roda a cada `POLL_INTERVAL_MIN` durante o intervalo ativo. A fila de publicação é processada separadamente a cada 15 segundos.
+
+## Docker e backup
+
+Copie `.env.example` para `.env` e defina `POSTGRES_PASSWORD` e `ADMIN_API_KEY` antes de iniciar `docker compose up --build`; o Compose inicia API, worker e PostgreSQL. Para backup local SQLite, execute `./scripts/backup.ps1`; com PostgreSQL o script usa `pg_dump` e requer `DATABASE_URL` e `pg_dump` disponível. Para restaurar, execute `./scripts/restore.ps1 -BackupFile <arquivo>`; o script pede confirmação porque substitui os dados do destino. Guarde os arquivos de backup fora do repositório.
+
+## Canais Meta
+
+O envio para WhatsApp usa template de mensagem e está bloqueado sem `WHATSAPP_RECIPIENT_OPTED_IN=true`. A configuração envia um parâmetro de texto no corpo, então o template aprovado deve conter esse marcador. Instagram exige imagem acessível publicamente para a API. A integração ainda precisa ser validada com as credenciais e permissões reais da conta.
+
+## Publicação manual de link do Mercado Livre
+
+Configure `MANUAL_POST_API_KEY` com um segredo mantido apenas no `.env`. Com a API rodando e o Telegram configurado, envie um `POST` para `/offers/manual/mercado-livre/publish` com o header `X-Manual-Post-Key` e JSON contendo `title`, `price`, `affiliate_url` e, opcionalmente, `image_url`. O endpoint aceita URLs HTTPS de domínios Mercado Livre (`mercadolivre.com.br`, `mercadolibre.com` ou `meli.la`), grava a oferta e seu histórico, calcula a pontuação e publica no Telegram. A pontuação é informativa neste caminho manual; o envio solicitado não é bloqueado pelo limite automático de scoring.
+
+Exemplo:
+
+```bash
+curl -X POST http://127.0.0.1:8000/offers/manual/mercado-livre/publish \
+  -H 'Content-Type: application/json' \
+  -H 'X-Manual-Post-Key: SUA_CHAVE_MANUAL' \
+  -d '{"title":"Produto informado por você","price":199.90,"affiliate_url":"https://meli.la/seu-link"}'
+```
+
+O PromoBot não consegue confirmar a atribuição de comissão do link. Use o link afiliado copiado do seu portal e publique apenas nos canais permitidos pela sua conta. Proteja a chave e mantenha a API fora de acesso público sem uma camada de autenticação apropriada.

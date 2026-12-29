@@ -4,7 +4,9 @@ from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", ".env.example"), env_file_encoding="utf-8", extra="ignore")
+    # .env.example is a template; loading it after .env would let its blank
+    # values override real local settings with pydantic-settings precedence.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -13,6 +15,17 @@ class Settings(BaseSettings):
     telegram_token: str = ""
     telegram_chat_id: str = ""
     telegram_admin_id: str = ""
+    manual_post_api_key: str = ""
+    admin_api_key: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_recipient: str = ""
+    whatsapp_template_name: str = ""
+    whatsapp_template_language: str = "pt_BR"
+    whatsapp_recipient_opted_in: bool = False
+    meta_api_version: str = "v27.0"
+    instagram_access_token: str = ""
+    instagram_user_id: str = ""
     shopee_app_id: str = ""
     shopee_secret: str = ""
     meli_access_token: str = ""
@@ -55,6 +68,12 @@ class Settings(BaseSettings):
         )
         if weights != 100:
             raise ValueError("Oferta scoring weights must sum to 100")
+        return self
+
+    @model_validator(mode="after")
+    def validate_production_auth(self) -> "Settings":
+        if self.app_env == "production" and not self.admin_api_key:
+            raise ValueError("ADMIN_API_KEY is required in production")
         return self
 
     @property

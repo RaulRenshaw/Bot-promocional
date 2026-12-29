@@ -2,7 +2,7 @@ import requests
 from app.config import settings
 from app.core.errors import IntegrationError
 
-def publish_photo(image_url: str, caption: str) -> None:
+def publish_photo(image_url: str, caption: str) -> str | None:
     if not settings.telegram_token or not settings.telegram_chat_id:
         raise IntegrationError("telegram", "configuration")
     method = "sendPhoto" if image_url else "sendMessage"
@@ -17,3 +17,5 @@ def publish_photo(image_url: str, caption: str) -> None:
         raise IntegrationError("telegram", "publish", retryable=True) from exc
     if not isinstance(result, dict) or not result.get("ok"):
         raise IntegrationError("telegram", "publish")
+    message = result.get("result") or {}
+    return str(message.get("message_id")) if message.get("message_id") is not None else None
