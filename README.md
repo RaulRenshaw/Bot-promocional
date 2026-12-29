@@ -13,6 +13,14 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 4. Execute `python run_worker.py` para iniciar a coleta/publicação.
 5. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/docs`.
 
+## Configuração e arquitetura
+- `APP_ENV` aceita `development`, `test` ou `production`; por padrão, a API usa reload apenas em desenvolvimento.
+- `LOG_LEVEL`, `API_HOST` e `API_PORT` controlam logging e bind da API.
+- Logs da aplicação são emitidos em JSON para stdout/stderr.
+- A configuração fica em `app/config.py`; erros comuns e logging compartilhado ficam em `app/core/`.
+- Não coloque credenciais em `.env.example` nem em arquivos versionados. `.env` é local e ignorado pelo Git.
+- Consulte `docs/decisoes-arquitetura.md` para limites e decisões desta etapa.
+
 ## Estado das integrações
 - Shopee: adaptador migrado do `botNovo.py`; validar credenciais e resposta atual da API antes de produção.
 - Mercado Livre: estrutura criada, falta habilitar e implementar o fluxo oficial de afiliados disponível para a conta.

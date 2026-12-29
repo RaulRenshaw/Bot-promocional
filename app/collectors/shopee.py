@@ -4,6 +4,7 @@ import time
 import requests
 from app.config import settings
 from app.collectors.base import Offer
+from app.core.errors import IntegrationError
 
 ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
 
@@ -16,14 +17,17 @@ class ShopeeCollector:
         body = json.dumps({"query": query}, ensure_ascii=False, separators=(",", ":"))
         timestamp = str(int(time.time()))
         signature = hashlib.sha256((settings.shopee_app_id + timestamp + body + settings.shopee_secret).encode()).hexdigest()
-        response = requests.post(ENDPOINT, data=body.encode(), headers={
-            "Content-Type": "application/json",
-            "Authorization": f"SHA256 Credential={settings.shopee_app_id}, Timestamp={timestamp}, Signature={signature}",
-        }, timeout=30)
-        response.raise_for_status()
-        payload = response.json()
-        if payload.get("errors"):
-            raise RuntimeError(payload["errors"][0].get("message", "Shopee API error"))
+        try:
+            response = requests.post(ENDPOINT, data=body.encode(), headers={
+                "Content-Type": "application/json",
+                "Authorization": f"SHA256 Credential={settings.shopee_app_id}, Timestamp={timestamp}, Signature={signature}",
+            }, timeout=30)
+            response.raise_for_status()
+            payload = response.json()
+        except (requests.RequestException, ValueError) as exc:
+            raise IntegrationError("shopee", "search", retryable=True) from exc
+        if not isinstance(payload, dict) or payload.get("errors"):
+            raise IntegrationError("shopee", "search")
         nodes = payload.get("data", {}).get("productOfferV2", {}).get("nodes", [])
         offers = []
         for item in nodes:

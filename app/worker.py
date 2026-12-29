@@ -1,4 +1,5 @@
-from datetime import datetime
+import logging
+
 from sqlalchemy import select
 from app.config import settings
 from app.db import SessionLocal, Product, Publication
@@ -8,6 +9,9 @@ from app.collectors.amazon import AmazonCollector
 from app.services.scoring import score_offer
 from app.services.content import build_caption
 from app.publishers.telegram import publish_photo
+from app.core.errors import IntegrationError
+
+logger = logging.getLogger(__name__)
 
 COLLECTORS = [ShopeeCollector(), MercadoLivreCollector(), AmazonCollector()]
 
@@ -18,8 +22,8 @@ def run_collection_cycle() -> dict:
             for collector in COLLECTORS:
                 try:
                     offers = collector.search(keyword)
-                except Exception as exc:
-                    print(f"collector_error marketplace={collector.__class__.__name__} error={type(exc).__name__}")
+                except IntegrationError as exc:
+                    logger.warning("Marketplace collection failed", extra={"event": "collection_failed", "context": {"marketplace": collector.__class__.__name__, "error_code": exc.code, "retryable": exc.retryable}})
                     continue
                 for offer in offers:
                     found += 1
@@ -42,8 +46,9 @@ def run_collection_cycle() -> dict:
                         db.add(Publication(product_id=product.id, channel="telegram", status="published"))
                         product.status = "published"
                         published += 1
-                    except Exception as exc:
-                        db.add(Publication(product_id=product.id, channel="telegram", status="failed", error=type(exc).__name__))
+                    except IntegrationError as exc:
+                        logger.warning("Telegram publication failed", extra={"event": "publication_failed", "context": {"product_id": product.id, "error_code": exc.code, "retryable": exc.retryable}})
+                        db.add(Publication(product_id=product.id, channel="telegram", status="failed", error=exc.code))
                         product.status = "publication_failed"
                     db.commit()
         return {"found": found, "accepted": accepted, "published": published}
