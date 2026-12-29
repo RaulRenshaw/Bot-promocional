@@ -45,6 +45,7 @@ class AmazonCollector:
                     "marketplace": settings.amazon_marketplace,
                     "keywords": keyword.strip(),
                     "searchIndex": "All",
+                    "availability": "Available",
                     "itemCount": 10,
                     "resources": [
                         "images.primary.medium",
@@ -87,7 +88,7 @@ class AmazonCollector:
                         or parsed_url.hostname != settings.amazon_marketplace
                         or link_tag != settings.amazon_partner_tag):
                     continue
-                offers.append(Offer("amazon", item_id, title[:500], price, image_url, affiliate_url))
+                offers.append(Offer("amazon", item_id, title[:500], price, image_url, affiliate_url, availability="available"))
             except (KeyError, IndexError, TypeError, ValueError):
                 continue
         return offers
