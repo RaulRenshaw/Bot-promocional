@@ -3,14 +3,14 @@ import time
 from datetime import datetime
 
 from app.config import settings
-from app.db import init_db
+from app.db import ensure_schema_current
 from app.worker import run_collection_cycle
 from app.core.logging import configure_logging
 
 if __name__ == "__main__":
     configure_logging()
     logger = logging.getLogger(__name__)
-    init_db()
+    ensure_schema_current()
     logger.info("PromoBot worker started", extra={"event": "worker_started"})
     while True:
         now = datetime.now()

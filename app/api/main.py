@@ -2,7 +2,8 @@ import logging
 
 from fastapi import FastAPI
 from sqlalchemy import select, func
-from app.db import init_db, SessionLocal, Product, Publication
+from app.db import ensure_schema_current, SessionLocal
+from app.models import Product, Publication
 from app.core.logging import configure_logging
 
 app = FastAPI(title="PromoBot API", version="0.1.0")
@@ -11,7 +12,7 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 def startup():
     configure_logging()
-    init_db()
+    ensure_schema_current()
     logger.info("PromoBot API started", extra={"event": "api_started"})
 
 @app.get("/health")
