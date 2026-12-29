@@ -9,6 +9,7 @@ class Offer:
     price: float
     image_url: str | None
     affiliate_url: str
+    availability: str | None = None
 
 class Collector(Protocol):
     def search(self, keyword: str) -> list[Offer]: ...

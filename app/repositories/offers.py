@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.collectors.base import Offer as CollectedOffer
@@ -17,3 +18,23 @@ class OfferRepository:
         session.add(AffiliateLink(offer_id=offer.id, url=collected.affiliate_url))
         session.add(PriceHistory(product_id=product.id, offer_id=offer.id, price=collected.price, currency="BRL"))
         return offer
+
+    @staticmethod
+    def recent_prices(session: Session, product_id: int, limit: int = 20) -> list[float]:
+        statement = (
+            select(PriceHistory.price)
+            .where(PriceHistory.product_id == product_id)
+            .order_by(PriceHistory.observed_at.desc(), PriceHistory.id.desc())
+            .limit(limit)
+        )
+        return list(session.scalars(statement).all())
+
+    @staticmethod
+    def price_history(session: Session, product_id: int, limit: int = 100) -> list[PriceHistory]:
+        statement = (
+            select(PriceHistory)
+            .where(PriceHistory.product_id == product_id)
+            .order_by(PriceHistory.observed_at.desc(), PriceHistory.id.desc())
+            .limit(limit)
+        )
+        return list(session.scalars(statement).all())

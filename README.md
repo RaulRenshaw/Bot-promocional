@@ -32,6 +32,8 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 - WhatsApp e Instagram: próximos adaptadores; usar APIs oficiais e respeitar permissões, políticas e limites.
 
 Consulte `docs/integracoes-marketplaces.md` para detalhes e pendências de validação por marketplace.
+Consulte `docs/motor-ofertas.md` para pesos, regras de republicação e interpretação da pontuação.
+Pesos do motor podem ser configurados por `SCORE_WEIGHT_*` no `.env` e devem somar 100; o resultado e seus motivos ficam persistidos e são retornados pela API.
 
 ## Importante
 A pontuação atual mede completude e qualidade básica dos dados. Ela **não comprova desconto**. Para classificar desconto real, será necessário armazenar histórico de preços confiável. O worker inicial também não deve ser considerado pronto para produção: faltam limites globais por dia, fila de tarefas, retentativas com backoff, autenticação do dashboard, testes e observabilidade.

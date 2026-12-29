@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -33,7 +33,29 @@ class Settings(BaseSettings):
     active_end_hour: int = Field(default=22, ge=0, le=24)
     min_offer_score: int = Field(default=65, ge=0, le=100)
     max_posts_per_day: int = Field(default=20, ge=0)
+    min_republication_interval_hours: int = Field(default=168, ge=0)
+    min_price_drop_percent: float = Field(default=10, ge=0, le=100)
+    score_weight_price_competitiveness: int = Field(default=30, ge=0, le=100)
+    score_weight_price_history: int = Field(default=25, ge=0, le=100)
+    score_weight_relevance: int = Field(default=15, ge=0, le=100)
+    score_weight_data_quality: int = Field(default=10, ge=0, le=100)
+    score_weight_availability: int = Field(default=10, ge=0, le=100)
+    score_weight_publication_history: int = Field(default=10, ge=0, le=100)
     disclosure_text: str = "📌 Link de afiliado: posso ganhar comissão."
+
+    @model_validator(mode="after")
+    def validate_score_weights(self) -> "Settings":
+        weights = (
+            self.score_weight_price_competitiveness
+            + self.score_weight_price_history
+            + self.score_weight_relevance
+            + self.score_weight_data_quality
+            + self.score_weight_availability
+            + self.score_weight_publication_history
+        )
+        if weights != 100:
+            raise ValueError("Oferta scoring weights must sum to 100")
+        return self
 
     @property
     def terms(self) -> list[str]:

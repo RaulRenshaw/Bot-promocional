@@ -44,6 +44,8 @@ class Product(Base):
     affiliate_url: Mapped[str] = mapped_column(Text)
     score: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(30), default="discovered", index=True)
+    score_breakdown: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    score_reasons: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     category_slug: Mapped[str | None] = mapped_column(ForeignKey("categories.slug"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
