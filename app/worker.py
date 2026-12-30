@@ -1,6 +1,7 @@
 import logging
+import time
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 
 from app.config import settings
 from app.db import SessionLocal
@@ -15,11 +16,16 @@ from app.core.errors import IntegrationError
 from app.repositories.catalog import ChannelRepository, MarketplaceRepository, ProductRepository
 from app.repositories.offers import OfferRepository
 from app.repositories.publications import PublicationRepository
-from app.models import Publication, AutomationJob
+from app.models import Publication, AutomationJob, CollectionRun, Offer
 
 logger = logging.getLogger(__name__)
 
 COLLECTORS = [ShopeeCollector(), MercadoLivreCollector(), AmazonCollector()]
+COLLECTOR_SLUGS = {
+    "ShopeeCollector": "shopee",
+    "MercadoLivreCollector": "mercado_livre",
+    "AmazonCollector": "amazon",
+}
 
 
 def run_collection_job() -> dict:
@@ -50,16 +56,30 @@ def run_collection_cycle() -> dict:
     seen_this_cycle: set[tuple[str, str]] = set()
     with SessionLocal() as db:
         for keyword in settings.terms:
-            batches = []
             for collector in COLLECTORS:
+                started = datetime.now(timezone.utc)
+                timer = time.perf_counter()
+                run = CollectionRun(marketplace=COLLECTOR_SLUGS.get(collector.__class__.__name__, "unknown"),
+                                    keyword=keyword, status="running", started_at=started)
+                db.add(run)
+                db.commit()
                 try:
                     offers = collector.search(keyword)
                 except IntegrationError as exc:
+                    run.status = "failed"
+                    run.error_code = exc.code
+                    run.finished_at = datetime.now(timezone.utc)
+                    run.duration_ms = int((time.perf_counter() - timer) * 1000)
+                    db.commit()
                     logger.warning("Marketplace collection failed", extra={"event": "collection_failed", "context": {"marketplace": collector.__class__.__name__, "error_code": exc.code, "retryable": exc.retryable}})
                     continue
-                batches.append((collector, offers))
-
-            for collector, offers in batches:
+                run.offers_found = len(offers)
+                if offers:
+                    run.marketplace = offers[0].marketplace
+                run.status = "succeeded"
+                run.finished_at = datetime.now(timezone.utc)
+                run.duration_ms = int((time.perf_counter() - timer) * 1000)
+                db.commit()
                 peer_prices = [offer.price for offer in offers if offer.price > 0]
                 for offer in offers:
                     product_key = (offer.marketplace, offer.external_id)
@@ -78,9 +98,7 @@ def run_collection_cycle() -> dict:
                     if last_attempt_at and last_attempt_at.tzinfo is None:
                         last_attempt_at = last_attempt_at.replace(tzinfo=timezone.utc)
                     cooldown = timedelta(hours=settings.min_republication_interval_hours)
-                    published_recently = bool(
-                        last_attempt_at and last_attempt_at >= datetime.now(timezone.utc) - cooldown
-                    )
+                    published_recently = bool(last_attempt_at and last_attempt_at >= datetime.now(timezone.utc) - cooldown)
                     evaluation = evaluate_offer(
                         offer,
                         keyword=keyword,
@@ -105,6 +123,7 @@ def run_collection_cycle() -> dict:
                         db.commit()
                         continue
                     accepted += 1
+                    run.offers_accepted += 1
 
                     should_publish = is_new or publication_count == 0
                     reference_price = last_published_price or (previous_price if publication_count == 0 else None)
@@ -113,6 +132,14 @@ def run_collection_cycle() -> dict:
                         should_publish = price_drop >= settings.min_price_drop_percent and not published_recently
                     if not should_publish:
                         product.score_reasons = [*product.score_reasons, "republication_price_or_cooldown_rule"]
+                        db.commit()
+                        continue
+
+                    # At least the configured cooldown must pass even if a price drop is large.
+                    if publication_count and published_recently:
+                        should_publish = False
+                    if not should_publish:
+                        product.score_reasons = [*product.score_reasons, "republication_cooldown_active"]
                         db.commit()
                         continue
 
@@ -137,6 +164,7 @@ def run_collection_cycle() -> dict:
                     if not channels:
                         product.score_reasons = [*product.score_reasons, "no_publication_channel_configured"]
                     queued += len(channels)
+                    run.publications_queued += len(channels)
                     db.commit()
         return {"found": found, "accepted": accepted, "queued": queued}
 
@@ -156,23 +184,62 @@ def run_publication_cycle(batch_size: int = 25) -> dict:
         db.commit()
         published_today = db.scalar(select(func.count()).select_from(Publication).where(
             Publication.status == "published", Publication.created_at >= now.replace(hour=0, minute=0, second=0, microsecond=0))) or 0
-        rows = db.scalars(select(Publication).where(
+        queue_query = select(Publication).where(
             Publication.status.in_(["queued", "retry"]),
             (Publication.next_attempt_at.is_(None) | (Publication.next_attempt_at <= now)),
-        ).order_by(Publication.created_at, Publication.id).limit(batch_size)).all()
-        for row in rows:
+        ).order_by(Publication.created_at, Publication.id).limit(batch_size)
+        if db.bind.dialect.name == "postgresql":
+            queue_query = queue_query.with_for_update(skip_locked=True)
+        rows = db.scalars(queue_query).all()
+        for candidate in rows:
             if settings.max_posts_per_day and published_today >= settings.max_posts_per_day:
                 skipped += 1
                 break
-            row.status = "processing"
-            row.attempts += 1
-            row.last_attempt_at = now
+            # Conditional claim is atomic on SQLite and protects the queue if
+            # multiple worker processes race for the same row.
+            claimed = db.execute(update(Publication).where(
+                Publication.id == candidate.id,
+                Publication.status.in_(["queued", "retry"]),
+            ).values(status="processing", attempts=Publication.attempts + 1, last_attempt_at=now))
+            if claimed.rowcount != 1:
+                db.rollback()
+                continue
             db.commit()
+            row = db.get(Publication, candidate.id)
+            if settings.max_posts_per_channel_per_day:
+                channel_count = db.scalar(select(func.count()).select_from(Publication).where(
+                    Publication.channel == row.channel, Publication.status == "published",
+                    Publication.created_at >= now.replace(hour=0, minute=0, second=0, microsecond=0))) or 0
+                if channel_count >= settings.max_posts_per_channel_per_day:
+                    row.status = "retry"
+                    row.next_attempt_at = now + timedelta(hours=1)
+                    row.error = "channel_daily_limit"
+                    db.commit()
+                    skipped += 1
+                    continue
             try:
                 product = row.product
                 offer = OfferRepository.get_by_id(db, row.offer_id) if row.offer_id else None
                 if offer is None:
                     raise IntegrationError(row.channel, "offer_missing")
+                max_increase = settings.pre_publish_max_price_increase_percent
+                # product.price is refreshed on every collection; offer.price
+                # is the immutable observation attached to this queued post.
+                latest_price = db.scalar(select(Offer.price).where(Offer.product_id == product.id)
+                                         .order_by(Offer.observed_at.desc(), Offer.id.desc()).limit(1))
+                latest_observed_at = db.scalar(select(Offer.observed_at).where(Offer.product_id == product.id)
+                                               .order_by(Offer.observed_at.desc(), Offer.id.desc()).limit(1))
+                if latest_observed_at and latest_observed_at.tzinfo is None:
+                    latest_observed_at = latest_observed_at.replace(tzinfo=timezone.utc)
+                price_stale = latest_observed_at is None or latest_observed_at < now - timedelta(hours=settings.max_price_age_hours)
+                price_increased = latest_price is not None and latest_price > offer.price * (1 + max_increase / 100)
+                if price_stale or price_increased:
+                    row.status = "cancelled"
+                    row.error = "price_stale_before_publish" if price_stale else "price_increased_before_publish"
+                    product.status = "approved"
+                    db.commit()
+                    skipped += 1
+                    continue
                 from app.collectors.base import Offer as CollectedOffer
                 content_offer = CollectedOffer(product.marketplace, product.external_id, product.title,
                     offer.price, product.image_url, product.affiliate_url, offer.availability)

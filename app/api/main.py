@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy import select, func, text
 from app.db import ensure_schema_current, SessionLocal
-from app.models import Product, Publication, AutomationJob, PerformanceMetric
+from app.models import Product, Publication, AutomationJob, PerformanceMetric, CollectionRun
 from app.core.logging import configure_logging
 from app.repositories.offers import OfferRepository
 from app.repositories.catalog import MarketplaceRepository, ProductRepository, ChannelRepository
@@ -101,10 +101,11 @@ def products(limit: int = Query(default=50, ge=1, le=200), offset: int = Query(d
         if status: statement = statement.where(Product.status == status)
         if marketplace: statement = statement.where(Product.marketplace == marketplace)
         if q: statement = statement.where(Product.title.ilike(f"%{q}%"))
+        total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
         rows = db.scalars(statement.order_by(Product.created_at.desc()).offset(offset).limit(limit)).all()
-        return [{"id": p.id, "marketplace": p.marketplace, "title": p.title, "price": p.price,
+        return {"items": [{"id": p.id, "marketplace": p.marketplace, "title": p.title, "price": p.price,
                  "score": p.score, "score_breakdown": p.score_breakdown, "score_reasons": p.score_reasons,
-                 "status": p.status, "affiliate_url": p.affiliate_url} for p in rows]
+                 "status": p.status, "affiliate_url": p.affiliate_url} for p in rows], "total": total, "limit": limit, "offset": offset}
 
 @app.get("/dashboard/products/{product_id}/price-history", dependencies=[Depends(require_admin)])
 def product_price_history(product_id: int, limit: int = 100):
@@ -114,13 +115,47 @@ def product_price_history(product_id: int, limit: int = 100):
 
 
 @app.get("/dashboard/publications", dependencies=[Depends(require_admin)])
-def publications(limit: int = Query(default=100, ge=1, le=500), status: str | None = None):
+def publications(limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0), status: str | None = None, channel: str | None = None, q: str | None = None):
     with SessionLocal() as db:
-        statement = select(Publication).order_by(Publication.created_at.desc()).limit(limit)
-        if status: statement = select(Publication).where(Publication.status == status).order_by(Publication.created_at.desc()).limit(limit)
-        return [{"id": p.id, "product_id": p.product_id, "title": p.product.title, "channel": p.channel,
+        statement = select(Publication)
+        if status: statement = statement.where(Publication.status == status)
+        if channel: statement = statement.where(Publication.channel == channel)
+        if q: statement = statement.join(Product).where(Product.title.ilike(f"%{q}%"))
+        total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        rows = db.scalars(statement.order_by(Publication.created_at.desc()).offset(offset).limit(limit)).all()
+        return {"items": [{"id": p.id, "product_id": p.product_id, "title": p.product.title, "channel": p.channel,
                  "status": p.status, "attempts": p.attempts, "error": p.error, "created_at": p.created_at,
-                 "external_message_id": p.external_message_id} for p in db.scalars(statement).all()]
+                 "external_message_id": p.external_message_id} for p in rows], "total": total, "limit": limit, "offset": offset}
+
+
+@app.get("/dashboard/collection-runs", dependencies=[Depends(require_admin)])
+def collection_runs(limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0), marketplace: str | None = None, status: str | None = None, keyword: str | None = None):
+    with SessionLocal() as db:
+        statement = select(CollectionRun)
+        if marketplace: statement = statement.where(CollectionRun.marketplace == marketplace)
+        if status: statement = statement.where(CollectionRun.status == status)
+        if keyword: statement = statement.where(CollectionRun.keyword.ilike(f"%{keyword}%"))
+        total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        rows = db.scalars(statement.order_by(CollectionRun.started_at.desc()).offset(offset).limit(limit)).all()
+        return {"items": [{"id": r.id, "marketplace": r.marketplace, "keyword": r.keyword, "status": r.status,
+                          "offers_found": r.offers_found, "offers_accepted": r.offers_accepted,
+                          "publications_queued": r.publications_queued, "duration_ms": r.duration_ms,
+                          "error_code": r.error_code, "started_at": r.started_at} for r in rows], "total": total}
+
+
+@app.get("/dashboard/integrations", dependencies=[Depends(require_admin)])
+def integration_status():
+    configured = {
+        "shopee": bool(settings.shopee_app_id and settings.shopee_secret),
+        "mercado_livre": bool(settings.meli_affiliate_url_template and "{item_id}" in settings.meli_affiliate_url_template),
+        "amazon": bool(settings.amazon_creator_credential_id and settings.amazon_creator_credential_secret and settings.amazon_partner_tag),
+        "telegram": bool(settings.telegram_token and settings.telegram_chat_id),
+        "whatsapp": bool(settings.whatsapp_access_token and settings.whatsapp_phone_number_id and settings.whatsapp_recipient and settings.whatsapp_template_name and settings.whatsapp_recipient_opted_in),
+        "instagram": bool(settings.instagram_access_token and settings.instagram_user_id),
+    }
+    return [{"provider": name, "status": "configured_unverified" if ready else "not_configured",
+             "configured": ready, "verification": "No live platform verification is performed by this endpoint."}
+            for name, ready in configured.items()]
 
 
 @app.get("/dashboard/jobs", dependencies=[Depends(require_admin)])

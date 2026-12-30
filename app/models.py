@@ -156,6 +156,22 @@ class AutomationJob(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class CollectionRun(Base):
+    __tablename__ = "collection_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    marketplace: Mapped[str] = mapped_column(String(60), index=True)
+    keyword: Mapped[str] = mapped_column(String(200), index=True)
+    status: Mapped[str] = mapped_column(String(30), index=True)
+    offers_found: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    offers_accepted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    publications_queued: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Integration(Base):
     __tablename__ = "integrations"
 

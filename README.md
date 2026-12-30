@@ -14,6 +14,8 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 5. Execute `python run_worker.py` para iniciar a coleta e o processador da fila.
 6. Em outro terminal, execute `python run_api.py` e abra `http://127.0.0.1:8000/` para o dashboard ou `/docs` para a API.
 
+Para executar os testes automatizados, instale `pip install -r requirements-dev.txt` e rode `python -m pytest`.
+
 ## Configuração e arquitetura
 - `APP_ENV` aceita `development`, `test` ou `production`; por padrão, a API usa reload apenas em desenvolvimento.
 - `LOG_LEVEL`, `API_HOST` e `API_PORT` controlam logging e bind da API.
@@ -34,7 +36,7 @@ Projeto de automação de ofertas com coletores, pontuação, publicação no Te
 
 Consulte `docs/integracoes-marketplaces.md` para detalhes e pendências de validação por marketplace.
 Consulte `docs/motor-ofertas.md` para pesos, regras de republicação e interpretação da pontuação.
-Pesos do motor podem ser configurados por `SCORE_WEIGHT_*` no `.env` e devem somar 100; o resultado e seus motivos ficam persistidos e são retornados pela API.
+Pesos do motor podem ser configurados por `SCORE_WEIGHT_*` no `.env` e devem somar 100; o resultado e seus motivos ficam persistidos e são retornados pela API. `MIN_REPUBLICATION_INTERVAL_HOURS` é aplicado mesmo após uma queda de preço. `MAX_POSTS_PER_CHANNEL_PER_DAY=0` não impõe limite adicional por canal. `MAX_PRICE_AGE_HOURS` cancela itens da fila com observação de preço antiga; `PRE_PUBLISH_MAX_PRICE_INCREASE_PERCENT` controla quanto o preço pode subir desde a oferta enfileirada antes que ela seja cancelada.
 
 ## Importante
 A pontuação atual mede qualidade e sinais observados. Ela **não comprova desconto**. O worker mantém uma fila no banco e retenta falhas temporárias até cinco vezes com backoff. O dashboard pede `ADMIN_API_KEY` quando configurada; em produção ela é obrigatória. Métricas de clique/conversão só aparecem quando importadas de fonte real ou registradas via endpoint autenticado.
@@ -44,8 +46,11 @@ A pontuação atual mede qualidade e sinais observados. Ela **não comprova desc
 - `GET /`: dashboard local, com produtos, publicações, fila e analytics.
 - `GET /health` e `GET /health/ready`: liveness e conexão com o banco.
 - `GET /dashboard/summary`, `/dashboard/products`, `/dashboard/publications`, `/dashboard/jobs` e `/dashboard/analytics`: dados do painel; envie `X-Admin-Key` se `ADMIN_API_KEY` estiver definida.
+- `GET /dashboard/collection-runs`: duração, contagens e falhas por marketplace e termo de busca.
+- `GET /dashboard/integrations`: mostra se os campos de configuração estão preenchidos. `configured_unverified` não confirma acesso nem permissões na plataforma.
+- Produtos e publicações aceitam `limit`/`offset`; publicações também aceitam filtros `status`, `channel` e `q`.
 - `POST /dashboard/analytics/metrics`: registra métricas observadas (`metric_name`, `value`, fonte e associação opcional).
-- A coleta roda a cada `POLL_INTERVAL_MIN` durante o intervalo ativo. A fila de publicação é processada separadamente a cada 15 segundos.
+- A coleta roda a cada `POLL_INTERVAL_MIN` durante o intervalo ativo. A fila de publicação é processada separadamente a cada 15 segundos. PostgreSQL usa `FOR UPDATE SKIP LOCKED`; todos os bancos usam uma reivindicação condicional para evitar que workers concorrentes enviem a mesma linha da fila.
 
 ## Docker e backup
 
