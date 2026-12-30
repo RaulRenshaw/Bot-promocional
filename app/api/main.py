@@ -147,7 +147,7 @@ def collection_runs(limit: int = Query(default=100, ge=1, le=500), offset: int =
 def integration_status():
     configured = {
         "shopee": bool(settings.shopee_app_id and settings.shopee_secret),
-        "mercado_livre": bool(settings.meli_affiliate_url_template and "{item_id}" in settings.meli_affiliate_url_template),
+        "mercado_livre": bool(settings.ml_client_id and settings.ml_client_secret and settings.ml_affiliate_tool_id),
         "amazon": bool(settings.amazon_creator_credential_id and settings.amazon_creator_credential_secret and settings.amazon_partner_tag),
         "telegram": bool(settings.telegram_token and settings.telegram_chat_id),
         "whatsapp": bool(settings.whatsapp_access_token and settings.whatsapp_phone_number_id and settings.whatsapp_recipient and settings.whatsapp_template_name and settings.whatsapp_recipient_opted_in),

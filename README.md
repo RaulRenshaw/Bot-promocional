@@ -28,7 +28,7 @@ Para executar os testes automatizados, instale `pip install -r requirements-dev.
 
 ## Estado das integrações
 - Shopee: usa a Open API de Afiliados GraphQL; credenciais, permissões, paginação e resposta real ainda precisam ser validadas com a conta.
-- Mercado Livre: busca pública de anúncios implementada pela API documentada. A documentação atual informa que APIs de afiliados não estão disponíveis; por isso, resultados não entram no fluxo de publicação sem uma URL oficial autorizada para a conta em `MELI_AFFILIATE_URL_TEMPLATE`. Não use URL comum de anúncio como link afiliado.
+- Mercado Livre: busca pela API de desenvolvedores com token de aplicação (`ML_CLIENT_ID` e `ML_CLIENT_SECRET`) e link com o `matt_tool` da conta (`ML_AFFILIATE_TOOL_ID`). Sem os três valores, fica desativado. O acesso da aplicação à busca (há relatos de HTTP 403) e a atribuição de comissão ainda precisam ser validados com a conta real.
 - Amazon: coletor preparado para Creators API; exige conta Associates aceita, acesso aprovado, novas credenciais e Partner Tag brasileiro. As antigas chaves PA-API não são usadas.
 - Telegram: publicação automática pela fila persistente, com retentativa limitada.
 - WhatsApp: adaptador Cloud API; requer destinatário com opt-in, token e template aprovado com um parâmetro de corpo. Sem esses dados fica desativado.
