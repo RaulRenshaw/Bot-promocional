@@ -28,9 +28,9 @@ class Settings(BaseSettings):
     instagram_user_id: str = ""
     shopee_app_id: str = ""
     shopee_secret: str = ""
-    meli_access_token: str = ""
-    # Optional operator-provided official affiliate link pattern. No default.
-    meli_affiliate_url_template: str = ""
+    ml_client_id: str = ""
+    ml_client_secret: str = ""
+    ml_affiliate_tool_id: str = ""
     amazon_partner_tag: str = ""
     amazon_creator_credential_id: str = ""
     amazon_creator_credential_secret: str = ""

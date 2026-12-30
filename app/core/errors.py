@@ -13,9 +13,10 @@ class PromoBotError(Exception):
 class IntegrationError(PromoBotError):
     """A provider request failed; details are deliberately kept out of the message."""
 
-    def __init__(self, provider: str, operation: str, *, retryable: bool = False):
+    def __init__(self, provider: str, operation: str, *, retryable: bool = False,
+                 code: str | None = None):
         super().__init__(
-            f"{provider}_integration_error",
+            code or f"{provider}_integration_error",
             f"{provider} {operation} failed",
             retryable=retryable,
         )

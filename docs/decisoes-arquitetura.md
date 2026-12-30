@@ -28,6 +28,6 @@ Frontend, autenticação, autorização, fila, retentativas reais, limite diári
 
 ## Mercado Livre
 
-O coletor usa a busca de anúncios do marketplace para obter resultados públicos. A documentação atual de criação de aplicações informa que APIs de afiliados não estão disponíveis. Por esse motivo, a busca retorna `Offer` somente quando `MELI_AFFILIATE_URL_TEMPLATE` contém um formato oficial fornecido/autorizado para a conta e `{item_id}`. O coletor nunca converte o permalink de anúncio em link afiliado. Sem essa configuração, a integração não envia anúncios ao motor de pontuação/publicação.
+O coletor usa a busca de anúncios com token de aplicação e acrescenta ao `permalink` os parâmetros de afiliado com o `ML_AFFILIATE_TOOL_ID` da conta. Isso substitui a decisão anterior de exigir `MELI_AFFILIATE_URL_TEMPLATE`, que dependia de um formato indisponível. O formato do link não é documentado pelo Mercado Livre; por isso a integração fica desativada até o operador preencher esse valor. Veja os pontos a validar em `docs/integracoes-marketplaces.md`.
 
 Consulta oficial: [Itens e buscas](https://developers.mercadolivre.com.br/pt_br/servicos-gerenciamento-de-contatos/itens-e-buscas). Limite oficial de afiliados: [Criar aplicação](https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos/crie-uma-aplicacao-no-mercado-livre).

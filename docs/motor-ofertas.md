@@ -31,4 +31,4 @@ Cada produto guarda `score_breakdown` e `score_reasons`. A listagem do dashboard
 
 ## Limitações
 
-Preço peer-to-peer nesta etapa é um sinal aproximado porque a busca pode retornar itens não idênticos. Shopee e Mercado Livre não fornecem disponibilidade no `Offer` atual; por isso recebem zero nesse componente. Links são validados estruturalmente, não por uma requisição HTTP nem pela confirmação do programa afiliado. Nenhuma pontuação comprova desconto.
+Preço peer-to-peer nesta etapa é um sinal aproximado porque a busca pode retornar itens não idênticos. Shopee não fornece disponibilidade no `Offer` atual e recebe zero nesse componente; no Mercado Livre ela vem de `available_quantity`, um valor aproximado. Links são validados estruturalmente, não por uma requisição HTTP nem pela confirmação do programa afiliado. Nenhuma pontuação comprova desconto.
