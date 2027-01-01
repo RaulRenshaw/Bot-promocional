@@ -48,6 +48,7 @@ A pontuação atual mede qualidade e sinais observados. Ela **não comprova desc
 - `GET /dashboard/summary`, `/dashboard/products`, `/dashboard/publications`, `/dashboard/jobs` e `/dashboard/analytics`: dados do painel; envie `X-Admin-Key` se `ADMIN_API_KEY` estiver definida.
 - `GET /dashboard/collection-runs`: duração, contagens e falhas por marketplace e termo de busca.
 - `GET /dashboard/integrations`: mostra se os campos de configuração estão preenchidos. `configured_unverified` não confirma acesso nem permissões na plataforma.
+- `POST /dashboard/shopee/bulk-csv`: recebe CSV UTF-8 em streaming com até 100.000 linhas e 250 MB; exige `title`, `sale_price`/`price` e `product_short link`/`affiliate_url` de domínio Shopee. `image_link`, `itemid`, `product_link`, `shop_id` e `global_category3` são opcionais. Aplica pontuação relativa aos dados do arquivo e enfileira até 20 ofertas para Telegram. Como os dados vêm do CSV, não são uma confirmação de preço ao vivo pela Shopee.
 - Produtos e publicações aceitam `limit`/`offset`; publicações também aceitam filtros `status`, `channel` e `q`.
 - `POST /dashboard/analytics/metrics`: registra métricas observadas (`metric_name`, `value`, fonte e associação opcional).
 - A coleta roda a cada `POLL_INTERVAL_MIN` durante o intervalo ativo. A fila de publicação é processada separadamente a cada 15 segundos. PostgreSQL usa `FOR UPDATE SKIP LOCKED`; todos os bancos usam uma reivindicação condicional para evitar que workers concorrentes enviem a mesma linha da fila.
@@ -74,3 +75,5 @@ curl -X POST http://127.0.0.1:8000/offers/manual/mercado-livre/publish \
 ```
 
 O PromoBot não consegue confirmar a atribuição de comissão do link. Use o link afiliado copiado do seu portal e publique apenas nos canais permitidos pela sua conta. Proteja a chave e mantenha a API fora de acesso público sem uma camada de autenticação apropriada.
+
+Consulte docs/cupons-e-rastreio.md para cupons manuais, rastreamento por canal (Shopee subIds / Amazon subtag) e redirecionamento proprio.

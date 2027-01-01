@@ -46,6 +46,7 @@ class Product(Base):
     status: Mapped[str] = mapped_column(String(30), default="discovered", index=True)
     score_breakdown: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     score_reasons: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    meta_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     category_slug: Mapped[str | None] = mapped_column(ForeignKey("categories.slug"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -141,6 +142,71 @@ class PriceHistory(Base):
 
     product: Mapped[Product] = relationship(back_populates="price_history")
     offer: Mapped[Offer | None] = relationship(back_populates="price_history")
+
+
+class InstagramPromoPost(Base):
+    """Scheduled Instagram post that promotes the Telegram channel (not an offer)."""
+
+    __tablename__ = "instagram_promo_posts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slot_key: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    media_url: Mapped[str] = mapped_column(Text, nullable=False)
+    caption: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="queued", index=True, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    external_media_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Coupon(Base):
+    """Curated coupon code attached to matching offers (store None = any store)."""
+
+    __tablename__ = "coupons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(80), nullable=False)
+    store: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    discount_text: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    min_spend: Mapped[float | None] = mapped_column(Float, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class TrackedLink(Base):
+    """Per-publication link with a random token for optional own click redirect."""
+
+    __tablename__ = "tracked_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    publication_id: Mapped[int | None] = mapped_column(ForeignKey("publications.id", ondelete="SET NULL"), nullable=True, index=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True)
+    channel: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
+    target_url: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    clicks: Mapped[list["LinkClick"]] = relationship(back_populates="tracked_link", cascade="all, delete-orphan")
+
+
+class LinkClick(Base):
+    __tablename__ = "link_clicks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tracked_link_id: Mapped[int] = mapped_column(ForeignKey("tracked_links.id", ondelete="CASCADE"), index=True, nullable=False)
+    clicked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
+    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+    referrer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    tracked_link: Mapped[TrackedLink] = relationship(back_populates="clicks")
 
 
 class AutomationJob(Base):

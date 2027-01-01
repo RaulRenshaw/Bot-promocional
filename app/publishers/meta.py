@@ -1,4 +1,6 @@
 """Optional official Meta Cloud API publishers."""
+import time
+
 import requests
 
 from app.config import settings
@@ -34,20 +36,99 @@ def publish_whatsapp(caption: str) -> str:
     return str(messages[0].get("id", ""))
 
 
-def publish_instagram(image_url: str | None, caption: str) -> str:
+def _instagram_api_bases(token: str) -> tuple[str, ...]:
+    """Pick the Graph host that matches the token kind, with a fallback.
+
+    Tokens from "Instagram API with Instagram Login" start with IG and live on
+    graph.instagram.com; Facebook Login user tokens start with EAA and live on
+    graph.facebook.com.
+    """
+    if token.startswith("IG"):
+        return ("https://graph.instagram.com",)
+    if token.startswith("EAA"):
+        return ("https://graph.facebook.com", "https://graph.instagram.com")
+    return ("https://graph.instagram.com", "https://graph.facebook.com")
+
+
+def _oauth_error_code(response) -> int:
+    try:
+        return int(response.json().get("error", {}).get("code") or 0)
+    except (ValueError, TypeError, AttributeError):
+        return 0
+
+
+def _publish_instagram_media(image_url: str | None, caption: str | None,
+                             media_type: str | None = None) -> str:
     if not (settings.instagram_access_token and settings.instagram_user_id and image_url):
         raise IntegrationError("instagram", "configuration")
-    base = f"https://graph.instagram.com/{settings.meta_api_version}/{settings.instagram_user_id}"
-    try:
-        created = requests.post(f"{base}/media", data={"image_url": image_url, "caption": caption,
-                                 "access_token": settings.instagram_access_token}, timeout=30)
-        created.raise_for_status()
-        creation_id = created.json().get("id")
+    token = settings.instagram_access_token
+    last_status: int | None = None
+    for host in _instagram_api_bases(token):
+        base = f"{host}/{settings.meta_api_version}/{settings.instagram_user_id}"
+        payload = {"image_url": image_url, "access_token": token}
+        if caption:
+            payload["caption"] = caption
+        if media_type:
+            payload["media_type"] = media_type
+        try:
+            created = requests.post(f"{base}/media", data=payload, timeout=60)
+        except requests.RequestException as exc:
+            raise IntegrationError("instagram", "publish", retryable=True) from exc
+        last_status = created.status_code
+        if created.status_code != 200:
+            # 190 = token not valid for this API host; the other host may accept it.
+            if _oauth_error_code(created) == 190 or created.status_code == 404:
+                continue
+            raise IntegrationError("instagram", "publish",
+                                   retryable=created.status_code == 429 or created.status_code >= 500)
+        try:
+            creation_id = created.json().get("id")
+        except ValueError:
+            creation_id = None
         if not creation_id:
-            raise ValueError("Missing media container ID")
-        published = requests.post(f"{base}/media_publish", data={"creation_id": creation_id,
-                                   "access_token": settings.instagram_access_token}, timeout=30)
-        published.raise_for_status()
-        return str(published.json().get("id", ""))
-    except (requests.RequestException, ValueError) as exc:
-        raise IntegrationError("instagram", "publish", retryable=True) from exc
+            raise IntegrationError("instagram", "publish", retryable=False)
+        # Instagram processes the image asynchronously before it can be
+        # published. Poll the container status instead of publishing blind,
+        # otherwise the API answers 400 "Media not ready".
+        status_code = ""
+        for attempt in range(20):
+            try:
+                status_response = requests.get(
+                    f"{host}/{settings.meta_api_version}/{creation_id}",
+                    params={"fields": "status_code", "access_token": token},
+                    timeout=30,
+                )
+                status_code = str(status_response.json().get("status_code") or "")
+            except (requests.RequestException, ValueError):
+                status_code = ""
+            if status_code == "FINISHED":
+                break
+            if status_code == "ERROR":
+                raise IntegrationError("instagram", "publish", retryable=False)
+            if attempt < 19:
+                time.sleep(2)
+        if status_code != "FINISHED":
+            raise IntegrationError("instagram", "publish", retryable=True)
+        try:
+            published = requests.post(f"{base}/media_publish", data={"creation_id": creation_id,
+                                       "access_token": token}, timeout=60)
+        except requests.RequestException as exc:
+            raise IntegrationError("instagram", "publish", retryable=True) from exc
+        if published.status_code != 200:
+            raise IntegrationError("instagram", "publish",
+                                   retryable=published.status_code == 429 or published.status_code >= 500)
+        try:
+            return str(published.json().get("id", ""))
+        except ValueError:
+            return ""
+    raise IntegrationError("instagram", "publish", retryable=last_status is None or last_status >= 500)
+
+
+def publish_instagram(image_url: str | None, caption: str) -> str:
+    """Publish a regular Instagram feed image post."""
+    return _publish_instagram_media(image_url, caption)
+
+
+def publish_instagram_story(image_url: str | None) -> str:
+    """Publish an Instagram Story image (24h, no feed post)."""
+    return _publish_instagram_media(image_url, None, media_type="STORIES")

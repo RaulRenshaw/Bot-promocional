@@ -1,28 +1,434 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>PromoBot Dashboard</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PromoBot — Painel de controle</title>
   <style>
-    :root{font:15px system-ui;color:#17251f;background:#f3f6f3}body{max-width:1180px;margin:32px auto;padding:0 20px}h1{margin-bottom:4px}.muted{color:#63736b}.bar,.cards{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}.card,section{background:#fff;border:1px solid #dce5de;border-radius:12px;padding:18px}.card{min-width:130px;flex:1}.value{font-size:28px;font-weight:700}section{margin:14px 0;overflow:auto}input,select,button{padding:10px;border:1px solid #bdcbbf;border-radius:8px;background:#fff}button{cursor:pointer;background:#176b48;color:white;border:0}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #e3e9e4;vertical-align:top}td.title{min-width:280px}.pill{padding:3px 8px;border-radius:12px;background:#e5eee8}.error{color:#a52626}a{color:#176b48}
+    :root {
+      color-scheme: light;
+      --ink: #17231e;
+      --muted: #63736b;
+      --soft: #63736b;
+      --paper: #f5f7f4;
+      --surface: #fff;
+      --line: #e2e8e2;
+      --green: #177a51;
+      --green-dark: #105c3d;
+      --green-soft: #e9f5ed;
+      --orange: #e69a37;
+      --red: #b8463d;
+      --red-soft: #fff0ee;
+      --blue: #416caa;
+      --blue-soft: #edf3fc;
+      --shadow: 0 10px 32px rgba(25, 48, 35, .055);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    button, input, select { font: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    a { color: inherit; }
+    .skip-link { position: fixed; z-index: 10; left: 14px; top: -60px; padding: 12px 16px; color: white; background: var(--green-dark); border-radius: 8px; }
+    .skip-link:focus { top: 12px; }
+    .app { min-height: 100vh; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 3; display: flex; width: 244px; flex-direction: column; padding: 26px 16px 18px; background: #18372a; color: #eef7f0; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 30px; text-decoration: none; }
+    .brand-mark { display: grid; width: 39px; height: 39px; place-items: center; border-radius: 13px; background: #e8a341; color: #173727; font-size: 22px; font-weight: 800; }
+    .brand-name { font-size: 18px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-sub { display: block; margin-top: 2px; color: #afc7b8; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+    .nav-label { padding: 0 11px 10px; color: #a4bdad; font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+    .nav a { display: flex; min-height: 44px; align-items: center; gap: 12px; padding: 0 11px; border: 1px solid transparent; border-radius: 10px; color: #c8d9ce; font-size: 13px; font-weight: 600; text-decoration: none; transition: background .16s ease, color .16s ease; }
+    .nav a:hover, .nav a[aria-current="location"] { color: #fff; background: rgba(255,255,255,.105); }
+    .nav a[aria-current="location"] { border-color: rgba(255,255,255,.11); }
+    .nav-icon { display: grid; width: 20px; place-items: center; color: #acd3b7; font-size: 16px; }
+    .sidebar-foot { margin-top: auto; padding: 15px 11px 0; border-top: 1px solid rgba(255,255,255,.13); color: #afc7b8; font-size: 11px; line-height: 1.5; }
+    .main { max-width: 1600px; min-height: 100vh; margin-left: 244px; padding: 0 38px 48px; }
+    .topbar { display: flex; min-height: 78px; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 1px solid var(--line); }
+    .crumb { color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    .admin-input { width: min(270px, 38vw); min-height: 40px; padding: 0 12px; border: 1px solid #dce4dc; border-radius: 9px; color: var(--ink); background: white; font-size: 12px; }
+    .admin-input::placeholder { color: #819087; }
+    .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 0 15px; border: 1px solid transparent; border-radius: 9px; background: var(--green); color: white; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; transition: background .16s ease, transform .16s ease; }
+    .button:hover { background: var(--green-dark); }
+    .button:active { transform: translateY(1px); }
+    .button:disabled { opacity: .62; cursor: wait; }
+    .button.secondary { border-color: #d8e2d9; background: white; color: #274b38; }
+    .button.secondary:hover { background: #f4f8f4; }
+    .button.small { min-height: 36px; padding: 0 12px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 29px 0 23px; }
+    .eyebrow { margin: 0 0 8px; color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 7px; font-size: clamp(26px, 3vw, 34px); font-weight: 760; letter-spacing: -.045em; line-height: 1.1; }
+    .lead { margin: 0; color: var(--muted); font-size: 13px; }
+    #message { min-height: 18px; margin-top: 7px; color: var(--muted); font-size: 12px; }
+    #message.error { color: var(--red); }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 23px; }
+    .metric { position: relative; min-height: 121px; overflow: hidden; padding: 18px 19px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: var(--shadow); }
+    .metric::after { position: absolute; right: -22px; bottom: -43px; width: 100px; height: 100px; border-radius: 50%; background: var(--metric-halo, #eaf5ec); content: ""; }
+    .metric-label { position: relative; z-index: 1; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .metric-value { position: relative; z-index: 1; margin-top: 13px; font-size: 29px; font-weight: 760; letter-spacing: -.045em; line-height: 1; }
+    .metric-note { position: relative; z-index: 1; margin-top: 8px; color: var(--soft); font-size: 10px; }
+    .section { scroll-margin-top: 20px; margin-bottom: 18px; padding: 21px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+    .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
+    .section-head h2 { margin: 0 0 5px; font-size: 17px; font-weight: 740; letter-spacing: -.025em; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .section-kicker { color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .import-section { border-color: #d7e8da; background: linear-gradient(135deg, #fff 0%, #f4fbf5 100%); }
+    .import-layout { display: grid; grid-template-columns: minmax(280px, 1.3fr) minmax(250px, .7fr); gap: 20px; align-items: stretch; }
+    .dropzone { display: flex; min-height: 154px; align-items: center; justify-content: center; gap: 15px; padding: 20px; border: 1.5px dashed #91b79d; border-radius: 12px; background: rgba(255,255,255,.83); text-align: left; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--green); background: #f2faf3; }
+    .upload-icon { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 13px; background: var(--green-soft); color: var(--green); font-size: 20px; }
+    .drop-title { display: block; margin-bottom: 5px; color: var(--ink); font-size: 13px; font-weight: 720; }
+    .drop-help { display: block; max-width: 320px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .file-name { display: block; margin-top: 8px; color: var(--green-dark); font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; clip-path: inset(50%); }
+    .upload-options { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 12px; padding: 15px; border: 1px solid #e2ebe2; border-radius: 12px; background: rgba(255,255,255,.84); }
+    .field { display: grid; gap: 6px; }
+    .field label { color: #46574d; font-size: 11px; font-weight: 700; }
+    .control { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid #d9e2da; border-radius: 8px; background: white; color: var(--ink); font-size: 12px; }
+    .upload-options .button { grid-column: 1 / -1; width: 100%; }
+    .template-link { grid-column: 1 / -1; justify-self: center; color: var(--green-dark); font-size: 11px; font-weight: 700; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .import-result { min-height: 20px; margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .import-result.error { color: var(--red); }
+    .import-result ul { margin: 7px 0 0; padding-left: 20px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search { position: relative; }
+    .search input { width: min(260px, 62vw); padding-left: 34px; }
+    .search::before { position: absolute; left: 12px; top: 12px; color: #728178; font-size: 14px; content: "⌕"; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e6ebe6; border-radius: 10px; }
+    table { width: 100%; min-width: 620px; border-collapse: collapse; }
+    th, td { padding: 12px 13px; border-bottom: 1px solid #edf0ed; text-align: left; vertical-align: middle; }
+    th { background: #f7f9f7; color: #5c6d63; font-size: 10px; font-weight: 750; letter-spacing: .055em; text-transform: uppercase; }
+    td { color: #34443a; font-size: 12px; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #fbfdfb; }
+    .product-cell { min-width: 240px; }
+    .product-link { color: #1b5136; font-weight: 700; text-decoration: none; }
+    .product-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .subtext { display: block; margin-top: 4px; color: #748178; font-size: 10px; line-height: 1.45; }
+    .price { color: #233a2c; font-variant-numeric: tabular-nums; font-weight: 720; white-space: nowrap; }
+    .badge { display: inline-flex; min-height: 23px; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; background: #edf1ed; color: #48574d; font-size: 10px; font-weight: 740; white-space: nowrap; }
+    .badge::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .badge.success, .badge.published, .badge.configured_unverified { background: #e8f5ec; color: #247044; }
+    .badge.failed, .badge.rejected, .badge.publication_failed { background: var(--red-soft); color: #a53d35; }
+    .badge.queued, .badge.retry, .badge.processing { background: var(--blue-soft); color: #3866a1; }
+    .score { display: inline-grid; min-width: 34px; height: 28px; place-items: center; border-radius: 8px; background: #fff3df; color: #8b5a14; font-size: 11px; font-weight: 800; }
+    .table-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; color: var(--muted); font-size: 11px; }
+    .pager { display: flex; gap: 7px; }
+    .pager .button { min-width: 82px; }
+    .empty { padding: 28px 14px; color: var(--muted); text-align: center; }
+    .integration-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .integration-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px; border: 1px solid #e7ece7; border-radius: 10px; }
+    .integration-name { margin-bottom: 5px; color: var(--ink); font-size: 12px; font-weight: 730; }
+    .integration-help { max-width: 210px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .analytics-list { display: grid; gap: 10px; }
+    .analytics-row { display: grid; grid-template-columns: 105px 1fr 35px; gap: 12px; align-items: center; color: #405147; font-size: 11px; }
+    .bar-track { height: 8px; overflow: hidden; border-radius: 99px; background: #edf1ed; }
+    .bar-fill { height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #2e9c66, #9dcb91); }
+    .analytics-count { text-align: right; font-variant-numeric: tabular-nums; font-weight: 750; }
+    .fine-print { margin: 13px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    :focus-visible { outline: 3px solid #e7a641; outline-offset: 3px; }
+    @media (max-width: 1080px) {
+      .main { padding-right: 24px; padding-left: 24px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .integration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .sidebar { position: static; width: auto; padding: 13px 14px 10px; }
+      .brand { padding: 0 3px 11px; }
+      .nav-label, .sidebar-foot { display: none; }
+      .nav { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; }
+      .nav a { min-height: 38px; flex: 0 0 auto; padding: 0 10px; font-size: 11px; }
+      .nav-icon { display: none; }
+      .main { margin-left: 0; padding: 0 14px 30px; }
+      .topbar { min-height: 68px; align-items: flex-start; justify-content: center; flex-direction: column; gap: 9px; padding: 11px 0; }
+      .top-actions { width: 100%; justify-content: flex-start; }
+      .admin-input { width: min(60vw, 270px); }
+      .page-heading { align-items: flex-start; padding-top: 22px; }
+      .page-heading .button { min-height: 38px; padding: 0 10px; }
+      .section { padding: 16px; }
+      .import-layout { grid-template-columns: 1fr; gap: 12px; }
+      .dropzone { min-height: 130px; }
+      .integration-grid { grid-template-columns: 1fr; }
+      .section-head { flex-direction: column; }
+    }
+    @media (max-width: 430px) {
+      .metrics { gap: 9px; }
+      .metric { min-height: 108px; padding: 14px; }
+      .metric-value { font-size: 25px; }
+      .upload-options { grid-template-columns: 1fr; }
+      .upload-options .button, .template-link { grid-column: auto; }
+      .table-footer { align-items: flex-start; flex-direction: column; }
+      .admin-input { width: calc(100vw - 135px); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
-  <h1>PromoBot</h1><div class="muted">Ofertas, publicações e desempenho</div>
-  <div class="bar"><input id="key" type="password" placeholder="Chave ADMIN_API_KEY (se configurada)" style="min-width:300px"><button onclick="saveKey()">Conectar</button><span id="message" class="muted"></span></div>
-  <div class="cards" id="summary"></div>
-  <section><h2>Produtos</h2><div class="bar"><input id="query" placeholder="Buscar título"><select id="status"><option value="">Todos os status</option><option>approved</option><option>queued</option><option>published</option><option>rejected</option><option>publication_failed</option></select><button onclick="load()">Atualizar</button></div><table><thead><tr><th>Produto</th><th>Marketplace</th><th>Preço</th><th>Nota</th><th>Status</th></tr></thead><tbody id="products"></tbody></table></section>
-  <section><h2>Publicações</h2><div class="bar"><select id="postStatus"><option value="">Todos os status</option><option>published</option><option>queued</option><option>retry</option><option>failed</option></select><select id="postChannel"><option value="">Todos os canais</option><option>telegram</option><option>whatsapp</option><option>instagram</option></select><input id="postQuery" placeholder="Buscar produto"><button onclick="load()">Filtrar</button></div><table><thead><tr><th>Produto</th><th>Canal</th><th>Status</th><th>Tentativas</th><th>Data</th></tr></thead><tbody id="publications"></tbody></table><div class="bar"><button onclick="pagePosts(-1)">Anterior</button><span id="postPage" class="muted"></span><button onclick="pagePosts(1)">Próxima</button></div></section>
-  <section><h2>Integrações</h2><table><thead><tr><th>Serviço</th><th>Configuração</th><th>Observação</th></tr></thead><tbody id="integrations"></tbody></table></section>
-  <section><h2>Execuções de coleta</h2><table><thead><tr><th>Marketplace</th><th>Termo</th><th>Status</th><th>Encontradas</th><th>Aprovadas</th><th>Na fila</th><th>Duração</th></tr></thead><tbody id="runs"></tbody></table></section>
-  <section><h2>Analytics</h2><div id="analytics" class="muted"></div></section>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navegação do PromoBot">
+      <a class="brand" href="#overview" aria-label="PromoBot, início">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-name">PromoBot<span class="brand-sub">Central de operações</span></span>
+      </a>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav" aria-label="Seções">
+        <a href="#overview" aria-current="location"><span class="nav-icon" aria-hidden="true">⌂</span>Visão geral</a>
+        <a href="#import"><span class="nav-icon" aria-hidden="true">⇧</span>Importar CSV</a>
+        <a href="#products"><span class="nav-icon" aria-hidden="true">▦</span>Produtos</a>
+        <a href="#publications"><span class="nav-icon" aria-hidden="true">↗</span>Publicações</a>
+        <a href="#collections"><span class="nav-icon" aria-hidden="true">◷</span>Coletas</a>
+        <a href="#integrations"><span class="nav-icon" aria-hidden="true">⌘</span>Integrações</a>
+        <a href="#analytics"><span class="nav-icon" aria-hidden="true">▥</span>Analytics</a>
+      </nav>
+      <div class="sidebar-foot">Ofertas com dados observados.<br>Publicação sob seu controle.</div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <div class="crumb">PromoBot <span aria-hidden="true">/</span> Operações</div>
+        <div class="top-actions">
+          <label class="visually-hidden" for="key">Chave de administração</label>
+          <input id="key" class="admin-input" type="password" autocomplete="off" placeholder="Chave ADMIN_API_KEY, se configurada">
+          <button class="button small" type="button" onclick="saveKey()">Conectar</button>
+          <button class="button secondary small" type="button" onclick="load()">Atualizar</button>
+        </div>
+      </header>
+
+      <section class="page-heading" id="overview">
+        <div>
+          <p class="eyebrow">Painel de controle</p>
+          <h1>Visão geral</h1>
+          <p class="lead">Acompanhe ofertas, fila de publicação e integrações em um só lugar.</p>
+          <div id="message" role="status" aria-live="polite">Conectando ao PromoBot…</div>
+        </div>
+        <button class="button secondary" type="button" onclick="load()"><span aria-hidden="true">↻</span> Atualizar dados</button>
+      </section>
+
+      <section class="metrics" id="summary" aria-label="Resumo operacional"></section>
+
+      <section class="section import-section" id="import">
+        <div class="section-head">
+          <div><span class="section-kicker">Lote Shopee</span><h2>Importar ofertas por CSV</h2><p>Até 100.000 linhas e 250 MB. O import usa os dados do arquivo; sem API, não atualiza preço ou título ao vivo.</p></div>
+        </div>
+        <div class="import-layout">
+          <label class="dropzone" id="dropzone" for="shopeeCsv">
+            <span class="upload-icon" aria-hidden="true">⇧</span>
+            <span><span class="drop-title">Escolha um CSV ou arraste o arquivo para cá</span><span class="drop-help">Obrigatório: título, preço e link afiliado Shopee. O modelo abaixo mostra as colunas aceitas.</span><span class="file-name" id="fileName">Nenhum arquivo selecionado</span></span>
+          </label>
+          <input class="visually-hidden" id="shopeeCsv" type="file" accept=".csv,text/csv">
+          <div class="upload-options">
+            <div class="field"><label for="shopeeMax">Máximo na fila</label><select class="control" id="shopeeMax"><option>1</option><option>2</option><option>3</option><option>5</option><option selected>10</option><option>20</option></select></div>
+            <div class="field"><label for="shopeeMinScore">Nota mínima</label><input class="control" id="shopeeMinScore" type="number" min="0" max="100" value="35"></div>
+            <button class="button" id="shopeeSubmit" type="button" onclick="submitShopeeCsv()">Avaliar CSV e enfileirar</button>
+            <a class="template-link" href="/shopee_bulk_template.csv" download>Baixar modelo CSV</a>
+          </div>
+        </div>
+        <div class="import-result" id="shopeeResult" aria-live="polite"></div>
+      </section>
+
+      <section class="section" id="products">
+        <div class="section-head"><div><span class="section-kicker">Catálogo</span><h2>Produtos</h2><p>Ofertas encontradas e avaliadas pelo PromoBot.</p></div></div>
+        <div class="toolbar">
+          <div class="filters">
+            <label class="visually-hidden" for="query">Buscar produto</label><div class="search"><input class="control" id="query" type="search" placeholder="Buscar produto"></div>
+            <label class="visually-hidden" for="status">Filtrar status dos produtos</label><select class="control" id="status"><option value="">Todos os status</option><option>approved</option><option>queued</option><option>published</option><option>rejected</option><option>publication_failed</option></select>
+            <button class="button secondary small" type="button" onclick="filterProducts()">Filtrar</button>
+          </div>
+          <span class="subtext" id="productCount"></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Produto</th><th scope="col">Origem</th><th scope="col">Preço</th><th scope="col">Nota</th><th scope="col">Status</th></tr></thead><tbody id="productsBody"></tbody></table></div>
+        <div class="table-footer"><span id="productPage"></span><div class="pager"><button class="button secondary small" type="button" onclick="pageProducts(-1)">Anterior</button><button class="button secondary small" type="button" onclick="pageProducts(1)">Próxima</button></div></div>
+      </section>
+
+      <section class="section" id="publications">
+        <div class="section-head"><div><span class="section-kicker">Distribuição</span><h2>Publicações</h2><p>Acompanhe status e tentativas por canal.</p></div></div>
+        <div class="toolbar"><div class="filters">
+          <label class="visually-hidden" for="postStatus">Filtrar status de publicação</label><select class="control" id="postStatus"><option value="">Todos os status</option><option>published</option><option>queued</option><option>retry</option><option>failed</option><option>cancelled</option></select>
+          <label class="visually-hidden" for="postChannel">Filtrar canal</label><select class="control" id="postChannel"><option value="">Todos os canais</option><option>telegram</option><option>whatsapp</option><option>instagram</option><option>instagram_story</option></select>
+          <label class="visually-hidden" for="postQuery">Buscar publicação</label><div class="search"><input class="control" id="postQuery" type="search" placeholder="Buscar produto"></div>
+          <button class="button secondary small" type="button" onclick="filterPosts()">Filtrar</button>
+        </div><span class="subtext" id="publicationCount"></span></div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Produto</th><th scope="col">Canal</th><th scope="col">Status</th><th scope="col">Tentativas</th><th scope="col">Data</th></tr></thead><tbody id="publicationsBody"></tbody></table></div>
+        <div class="table-footer"><span id="postPage"></span><div class="pager"><button class="button secondary small" type="button" onclick="pagePosts(-1)">Anterior</button><button class="button secondary small" type="button" onclick="pagePosts(1)">Próxima</button></div></div>
+      </section>
+
+      <section class="section" id="collections">
+        <div class="section-head"><div><span class="section-kicker">Histórico</span><h2>Execuções de coleta</h2><p>Resultados registrados pelo worker e pelas importações manuais.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Marketplace</th><th scope="col">Termo / origem</th><th scope="col">Status</th><th scope="col">Encontradas</th><th scope="col">Aprovadas</th><th scope="col">Na fila</th><th scope="col">Duração</th></tr></thead><tbody id="runsBody"></tbody></table></div>
+      </section>
+
+      <section class="section" id="coupons">
+        <div class="section-head"><div><span class="section-kicker">Cupons</span><h2>Cupons das lojas</h2><p>Cadastre cupons oficiais das lojas. O robô anexa automaticamente o cupom ativo mais específico às próximas publicações e ignora cupons vencidos.</p></div></div>
+        <div class="toolbar"><div class="filters">
+          <label class="visually-hidden" for="couponCode">Código</label><input class="control" id="couponCode" placeholder="Código do cupom">
+          <label class="visually-hidden" for="couponStore">Loja</label><select class="control" id="couponStore"><option value="">Todas as lojas</option><option value="shopee">Shopee</option><option value="amazon">Amazon</option><option value="mercado_livre">Mercado Livre</option></select>
+          <label class="visually-hidden" for="couponDiscount">Benefício</label><input class="control" id="couponDiscount" placeholder="Ex.: R$ 10 off">
+          <label class="visually-hidden" for="couponExpires">Validade</label><input class="control" id="couponExpires" type="datetime-local">
+          <button class="button small" type="button" onclick="addCoupon()">Adicionar cupom</button>
+        </div><span class="subtext" id="couponResult"></span></div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Código</th><th scope="col">Loja</th><th scope="col">Benefício</th><th scope="col">Validade</th><th scope="col">Status</th><th scope="col">Ações</th></tr></thead><tbody id="couponsBody"></tbody></table></div>
+      </section>
+
+      <section class="section" id="tracking">
+        <div class="section-head"><div><span class="section-kicker">Rastreamento</span><h2>Cliques e atribuição</h2><p>Links do Telegram/WhatsApp recebem rastreio nativo da loja por canal (Shopee subId, Amazon subtag). O redirecionamento próprio só é usado com domínio público configurado.</p></div></div>
+        <div class="analytics-list" id="trackingSummary"></div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Produto</th><th scope="col">Canal</th><th scope="col">Cliques próprios</th></tr></thead><tbody id="trackingBody"></tbody></table></div>
+      </section>
+
+      <section class="section" id="integrations">
+        <div class="section-head"><div><span class="section-kicker">Conexões</span><h2>Integrações</h2><p>Configuração detectada localmente; use o botão para testar a Amazon ao vivo.</p></div><button class="button secondary small" type="button" onclick="testAmazon()">Testar Amazon</button></div>
+        <div class="integration-grid" id="integrationsBody"></div>
+        <p class="fine-print" id="amazonTestResult"></p>
+      </section>
+
+      <section class="section" id="analytics">
+        <div class="section-head"><div><span class="section-kicker">Desempenho</span><h2>Analytics</h2><p>Contagens observadas nas publicações e métricas registradas.</p></div></div>
+        <div class="analytics-list" id="analyticsBody"></div>
+        <p class="fine-print" id="analyticsNote"></p>
+      </section>
+    </main>
+  </div>
   <script>
-    const $=id=>document.getElementById(id);$('key').value=localStorage.getItem('promobot_admin_key')||'';let postOffset=0;const postLimit=25;
-    function pagePosts(direction){postOffset=Math.max(0,postOffset+direction*postLimit);load()}
-    function saveKey(){localStorage.setItem('promobot_admin_key',$('key').value);load()}
-    async function api(path){const response=await fetch(path,{headers:{'X-Admin-Key':$('key').value}});if(!response.ok)throw new Error(response.status===401?'Chave inválida ou ausente':`API respondeu ${response.status}`);return response.json()}
-    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    async function load(){try{$('message').textContent='Carregando…';const postParams=new URLSearchParams({limit:String(postLimit),offset:String(postOffset),status:$('postStatus').value,channel:$('postChannel').value,q:$('postQuery').value});const [s,p,posts,a,integrations,runs]=await Promise.all([api('/dashboard/summary'),api(`/dashboard/products?limit=100&q=${encodeURIComponent($('query').value)}&status=${encodeURIComponent($('status').value)}`),api(`/dashboard/publications?${postParams}`),api('/dashboard/analytics'),api('/dashboard/integrations'),api('/dashboard/collection-runs?limit=50')]);$('summary').innerHTML=Object.entries({Produtos:s.products,Publicadas:s.published,'Na fila':s.queued,Falhas:s.failed}).map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="value">${v}</div></div>`).join('');$('products').innerHTML=p.items.map(x=>`<tr><td class="title"><a href="${esc(x.affiliate_url)}" target="_blank" rel="noreferrer">${esc(x.title)}</a><div class="muted">${esc((x.score_reasons||[]).join(', '))}</div></td><td>${esc(x.marketplace)}</td><td>R$ ${Number(x.price).toFixed(2)}</td><td>${x.score}</td><td><span class="pill">${esc(x.status)}</span></td></tr>`).join('')||'<tr><td colspan="5">Nenhum produto.</td></tr>';$('publications').innerHTML=posts.items.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.channel)}</td><td>${esc(x.status)}${x.error?` · ${esc(x.error)}`:''}</td><td>${x.attempts}</td><td>${new Date(x.created_at).toLocaleString('pt-BR')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhuma publicação.</td></tr>';$('postPage').textContent=`${posts.total?postOffset+1:0}–${Math.min(postOffset+postLimit,posts.total)} de ${posts.total}`;$('integrations').innerHTML=integrations.map(x=>`<tr><td>${esc(x.provider)}</td><td><span class="pill">${esc(x.status)}</span></td><td>${esc(x.verification)}</td></tr>`).join('');$('runs').innerHTML=runs.items.map(x=>`<tr><td>${esc(x.marketplace)}</td><td>${esc(x.keyword)}</td><td>${esc(x.status)}${x.error_code?` · ${esc(x.error_code)}`:''}</td><td>${x.offers_found}</td><td>${x.offers_accepted}</td><td>${x.publications_queued}</td><td>${x.duration_ms} ms</td></tr>`).join('')||'<tr><td colspan="7">Nenhuma coleta registrada.</td></tr>';$('analytics').innerHTML=esc(JSON.stringify(a.publications_by_channel_status))+'<p>'+esc(a.attribution_note)+'</p>';$('message').textContent='Atualizado';}catch(e){$('message').innerHTML=`<span class="error">${esc(e.message)}</span>`}}
+    const $ = id => document.getElementById(id);
+    const postLimit = 25, productLimit = 25;
+    let postOffset = 0, productOffset = 0;
+    $('key').value = localStorage.getItem('promobot_admin_key') || '';
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    function setMessage(message, error = false) { $('message').textContent = message; $('message').classList.toggle('error', error); }
+    function saveKey() { localStorage.setItem('promobot_admin_key', $('key').value); load(); }
+    async function api(path) {
+      const response = await fetch(path, {headers: {'X-Admin-Key': $('key').value}});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || `API respondeu ${response.status}`);
+      return data;
+    }
+    function badge(status) { const safe = String(status || 'unknown').toLowerCase().replace(/[^a-z0-9_-]/g, ''); return `<span class="badge ${safe}">${esc(status || 'unknown')}</span>`; }
+    function money(value) { return `R$ ${Number(value).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`; }
+    function dateTime(value) { return value ? new Date(value).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '—'; }
+    function pageProducts(direction) { productOffset = Math.max(0, productOffset + direction * productLimit); load(); }
+    function pagePosts(direction) { postOffset = Math.max(0, postOffset + direction * postLimit); load(); }
+    function filterProducts() { productOffset = 0; load(); }
+    function filterPosts() { postOffset = 0; load(); }
+    function renderSummary(summary) {
+      const cards = [
+        ['Produtos', summary.products, 'No catálogo', '#eaf5ec'],
+        ['Publicadas', summary.published, 'Envios concluídos', '#edf3fc'],
+        ['Na fila', summary.queued, 'Aguardando worker', '#fff3df'],
+        ['Falhas', summary.failed, 'Precisam de atenção', '#fff0ee'],
+      ];
+      $('summary').innerHTML = cards.map(([label, value, note, halo]) => `<article class="metric" style="--metric-halo:${halo}"><div class="metric-label">${label}</div><div class="metric-value">${Number(value || 0).toLocaleString('pt-BR')}</div><div class="metric-note">${note}</div></article>`).join('');
+    }
+    function renderProducts(data) {
+      $('productsBody').innerHTML = data.items.map(item => `<tr><td class="product-cell"><a class="product-link" href="${esc(item.affiliate_url)}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a><span class="subtext">${esc((item.score_reasons || []).join(' · '))}</span></td><td>${esc(item.marketplace)}</td><td class="price">${money(item.price)}</td><td><span class="score">${Number(item.score)}</span></td><td>${badge(item.status)}</td></tr>`).join('') || '<tr><td class="empty" colspan="5">Nenhum produto corresponde aos filtros.</td></tr>';
+      $('productCount').textContent = `${Number(data.total).toLocaleString('pt-BR')} resultados`;
+      $('productPage').textContent = `${data.total ? productOffset + 1 : 0}–${Math.min(productOffset + productLimit, data.total)} de ${data.total}`;
+    }
+    function renderPublications(data) {
+      $('publicationsBody').innerHTML = data.items.map(item => `<tr><td class="product-cell"><strong>${esc(item.title)}</strong>${item.error ? `<span class="subtext">${esc(item.error)}</span>` : ''}</td><td>${esc(item.channel)}</td><td>${badge(item.status)}</td><td>${Number(item.attempts)}</td><td>${dateTime(item.created_at)}</td></tr>`).join('') || '<tr><td class="empty" colspan="5">Nenhuma publicação corresponde aos filtros.</td></tr>';
+      $('publicationCount').textContent = `${Number(data.total).toLocaleString('pt-BR')} resultados`;
+      $('postPage').textContent = `${data.total ? postOffset + 1 : 0}–${Math.min(postOffset + postLimit, data.total)} de ${data.total}`;
+    }
+    function renderIntegrations(items) {
+      $('integrationsBody').innerHTML = items.map(item => `<article class="integration-card"><div><div class="integration-name">${esc(item.provider.replaceAll('_', ' '))}</div><div class="integration-help">${esc(item.verification)}</div></div>${badge(item.status)}</article>`).join('');
+    }
+    function renderRuns(data) {
+      $('runsBody').innerHTML = data.items.map(item => `<tr><td>${esc(item.marketplace)}</td><td>${esc(item.keyword)}</td><td>${badge(item.status)}${item.error_code ? `<span class="subtext">${esc(item.error_code)}</span>` : ''}</td><td>${Number(item.offers_found).toLocaleString('pt-BR')}</td><td>${Number(item.offers_accepted).toLocaleString('pt-BR')}</td><td>${Number(item.publications_queued).toLocaleString('pt-BR')}</td><td>${Number(item.duration_ms).toLocaleString('pt-BR')} ms</td></tr>`).join('') || '<tr><td class="empty" colspan="7">Ainda não há execuções registradas.</td></tr>';
+    }
+    function renderAnalytics(data) {
+      const rows = data.publications_by_channel_status || [];
+      const max = Math.max(1, ...rows.map(row => Number(row.count)));
+      $('analyticsBody').innerHTML = rows.map(row => `<div class="analytics-row"><span>${esc(row.channel)} · ${esc(row.status)}</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:${Math.max(2, Number(row.count) / max * 100)}%"></div></div><span class="analytics-count">${Number(row.count)}</span></div>`).join('') || '<div class="empty">Ainda não há dados de publicação.</div>';
+      $('analyticsNote').textContent = data.attribution_note || '';
+    }
+    function renderCoupons(data) {
+      $('couponsBody').innerHTML = data.items.map(item => `<tr><td><strong>${esc(item.code)}</strong>${item.description ? `<span class="subtext">${esc(item.description)}</span>` : ''}</td><td>${esc(item.store || 'Todas')}</td><td>${esc(item.discount_text || item.min_spend || '—')}</td><td>${dateTime(item.expires_at)}</td><td>${badge(item.active ? 'active' : 'inactive')}</td><td><button class="button secondary small" type="button" onclick="toggleCoupon(${Number(item.id)}, ${item.active ? 'false' : 'true'})">${item.active ? 'Desativar' : 'Ativar'}</button> <button class="button secondary small" type="button" onclick="deleteCoupon(${Number(item.id)})">Excluir</button></td></tr>`).join('') || '<tr><td class="empty" colspan="6">Nenhum cupom cadastrado.</td></tr>';
+    }
+    async function sendJson(method, path, body) {
+      const response = await fetch(path, {method, headers: {'X-Admin-Key': $('key').value, 'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || `API respondeu ${response.status}`);
+      return data;
+    }
+    async function addCoupon() {
+      try {
+        const expires = $('couponExpires').value;
+        await sendJson('POST', '/dashboard/coupons', {code: $('couponCode').value, store: $('couponStore').value || null, discount_text: $('couponDiscount').value || null, expires_at: expires ? new Date(expires).toISOString() : null});
+        $('couponResult').textContent = 'Cupom adicionado.';
+        $('couponCode').value = ''; $('couponDiscount').value = ''; $('couponExpires').value = '';
+        await load();
+      } catch (error) { $('couponResult').textContent = error.message; }
+    }
+    async function toggleCoupon(id, active) {
+      try { await sendJson('PATCH', `/dashboard/coupons/${id}`, {active}); await load(); }
+      catch (error) { $('couponResult').textContent = error.message; }
+    }
+    async function deleteCoupon(id) {
+      if (!confirm('Excluir este cupom?')) return;
+      try { await sendJson('DELETE', `/dashboard/coupons/${id}`); await load(); }
+      catch (error) { $('couponResult').textContent = error.message; }
+    }
+    async function testAmazon() {
+      $('amazonTestResult').textContent = 'Testando Amazon (token + busca + tag)...';
+      try {
+        const data = await api('/dashboard/integrations/amazon/test');
+        $('amazonTestResult').textContent = data.ok ? `Amazon OK: ${data.offers_found} ofertas retornadas, todas com a tag ${data.partner_tag}.` : `Amazon não validada: ${data.detail || data.error_code || 'sem ofertas com a tag configurada'}`;
+      } catch (error) { $('amazonTestResult').textContent = error.message; }
+    }
+    function renderTracking(data) {
+      const channels = data.clicks_by_channel || [];
+      $('trackingSummary').innerHTML = `<div class="analytics-row"><span>Links rastreados</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:100%"></div></div><span class="analytics-count">${Number(data.total_links).toLocaleString('pt-BR')}</span></div><div class="analytics-row"><span>Cliques próprios</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:100%"></div></div><span class="analytics-count">${Number(data.total_clicks).toLocaleString('pt-BR')}</span></div>` + channels.map(row => `<div class="analytics-row"><span>${esc(row.channel)}</span><div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width:100%"></div></div><span class="analytics-count">${Number(row.clicks).toLocaleString('pt-BR')}</span></div>`).join('') + `<p class="fine-print">${data.redirect_enabled ? 'Redirecionamento próprio ativo em ' + esc(data.public_base_url) : 'Redirecionamento próprio desligado (sem domínio público). O rastreio usa os subIds/subtags nativos de cada loja.'}</p>`;
+      $('trackingBody').innerHTML = (data.top_products || []).map(row => `<tr><td>${esc(row.title)}</td><td>${esc(row.channel)}</td><td>${Number(row.clicks).toLocaleString('pt-BR')}</td></tr>`).join('') || '<tr><td class="empty" colspan="3">Nenhum clique próprio registrado ainda.</td></tr>';
+    }
+    async function load() {
+      setMessage('Carregando dados…');
+      try {
+        const productParams = new URLSearchParams({limit:String(productLimit), offset:String(productOffset), q:$('query').value, status:$('status').value});
+        const postParams = new URLSearchParams({limit:String(postLimit), offset:String(postOffset), status:$('postStatus').value, channel:$('postChannel').value, q:$('postQuery').value});
+        const [summary, products, publications, analytics, integrations, runs, coupons, tracking] = await Promise.all([
+          api('/dashboard/summary'), api(`/dashboard/products?${productParams}`), api(`/dashboard/publications?${postParams}`),
+          api('/dashboard/analytics'), api('/dashboard/integrations'), api('/dashboard/collection-runs?limit=50'),
+          api('/dashboard/coupons'), api('/dashboard/tracking'),
+        ]);
+        renderSummary(summary); renderProducts(products); renderPublications(publications);
+        renderAnalytics(analytics); renderIntegrations(integrations); renderRuns(runs);
+        renderCoupons(coupons); renderTracking(tracking);
+        setMessage('Dados atualizados');
+      } catch (error) { setMessage(error.message, true); }
+    }
+    async function submitShopeeCsv() {
+      const button = $('shopeeSubmit'), file = $('shopeeCsv').files[0];
+      if (!file) { $('shopeeResult').textContent = 'Escolha um arquivo CSV primeiro.'; return; }
+      if (file.size > 250 * 1024 * 1024) { $('shopeeResult').textContent = 'O arquivo ultrapassa o limite de 250 MB.'; $('shopeeResult').classList.add('error'); return; }
+      try {
+        button.disabled = true; button.textContent = 'Avaliando…'; $('shopeeResult').classList.remove('error');
+        $('shopeeResult').textContent = 'Lendo até 100.000 linhas e avaliando as ofertas…';
+        const params = new URLSearchParams({max_products:$('shopeeMax').value, min_score:$('shopeeMinScore').value});
+        const response = await fetch(`/dashboard/shopee/bulk-csv?${params}`, {method:'POST', headers:{'X-Admin-Key':$('key').value,'Content-Type':'text/csv; charset=utf-8'}, body:file});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.detail || `API respondeu ${response.status}`);
+        const selected = result.offers.map(item => `<li>${esc(item.title)} — ${money(item.price)} — nota ${item.score}</li>`).join('');
+        const errors = (result.row_errors || []).map(item => `<li>Linha ${Number(item.line)}: ${esc(item.reason)}</li>`).join('');
+        $('shopeeResult').innerHTML = `<strong>Importação concluída.</strong> ${Number(result.unique_rows).toLocaleString('pt-BR')} itens únicos de ${Number(result.input_rows).toLocaleString('pt-BR')} linhas; ${Number(result.duplicate_rows)} duplicados; ${Number(result.invalid_rows)} inválidos; ${Number(result.approved)} aprovados; ${Number(result.queued)} na fila.${selected ? `<p>Ofertas selecionadas:</p><ul>${selected}</ul>` : ''}${errors ? `<p>Primeiros erros encontrados:</p><ul>${errors}</ul>` : ''}`;
+        await load();
+      } catch (error) { $('shopeeResult').textContent = error.message; $('shopeeResult').classList.add('error'); }
+      finally { button.disabled = false; button.textContent = 'Avaliar CSV e enfileirar'; }
+    }
+    $('shopeeCsv').addEventListener('change', event => { $('fileName').textContent = event.target.files[0]?.name || 'Nenhum arquivo selecionado'; $('shopeeResult').textContent = ''; });
+    $('dropzone').addEventListener('dragover', event => { event.preventDefault(); $('dropzone').classList.add('dragover'); });
+    $('dropzone').addEventListener('dragleave', () => $('dropzone').classList.remove('dragover'));
+    $('dropzone').addEventListener('drop', event => { event.preventDefault(); $('dropzone').classList.remove('dragover'); const file = event.dataTransfer.files[0]; if (file && file.name.toLowerCase().endsWith('.csv')) { $('shopeeCsv').files = event.dataTransfer.files; $('fileName').textContent = file.name; } });
+    document.querySelectorAll('.nav a').forEach(link => link.addEventListener('click', () => { document.querySelectorAll('.nav a').forEach(item => item.removeAttribute('aria-current')); link.setAttribute('aria-current', 'location'); }));
     load();
   </script>
-</body></html>
+</body>
+</html>

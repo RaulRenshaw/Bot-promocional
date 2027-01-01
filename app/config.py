@@ -26,6 +26,20 @@ class Settings(BaseSettings):
     meta_api_version: str = "v27.0"
     instagram_access_token: str = ""
     instagram_user_id: str = ""
+    instagram_posting_enabled: bool = True
+    # Telegram channel promoted in every Instagram caption / story.
+    instagram_channel_url: str = "https://t.me/ofertasDoVoid"
+    # Instagram feed: only top-scoring offers, capped per day.
+    instagram_feed_enabled: bool = True
+    instagram_feed_min_score: int = Field(default=72, ge=0, le=100)
+    instagram_feed_max_posts_per_day: int = Field(default=2, ge=0)
+    # Instagram Stories: every approved offer, capped per day.
+    instagram_story_enabled: bool = True
+    instagram_story_max_posts_per_day: int = Field(default=10, ge=0)
+    # Scheduled Instagram feed posts promoting the Telegram channel (no offers).
+    instagram_promo_enabled: bool = False
+    instagram_promo_times: str = "12:00"
+    instagram_promo_grace_minutes: int = Field(default=30, ge=0)
     shopee_app_id: str = ""
     shopee_secret: str = ""
     meli_access_token: str = ""
@@ -46,6 +60,7 @@ class Settings(BaseSettings):
     active_end_hour: int = Field(default=22, ge=0, le=24)
     min_offer_score: int = Field(default=65, ge=0, le=100)
     max_posts_per_day: int = Field(default=20, ge=0)
+    min_post_interval_seconds: int = Field(default=30, ge=0)
     min_republication_interval_hours: int = Field(default=168, ge=0)
     min_price_drop_percent: float = Field(default=10, ge=0, le=100)
     pre_publish_max_price_increase_percent: float = Field(default=0, ge=0, le=100)
@@ -58,6 +73,15 @@ class Settings(BaseSettings):
     score_weight_availability: int = Field(default=10, ge=0, le=100)
     score_weight_publication_history: int = Field(default=10, ge=0, le=100)
     disclosure_text: str = "📌 Link de afiliado: posso ganhar comissão."
+    # Attribution per channel through the store's own affiliate program.
+    shopee_subids_enabled: bool = True
+    amazon_subtag_enabled: bool = True
+    # Own click redirect (/r/{token}). Requires a public HTTPS base URL to work in production.
+    tracking_redirect_enabled: bool = False
+    public_base_url: str = ""
+    tracking_ip_salt: str = "promobot-click-salt"
+    # Append the best active matching coupon to captions when one exists.
+    coupon_auto_attach: bool = True
 
     @model_validator(mode="after")
     def validate_score_weights(self) -> "Settings":

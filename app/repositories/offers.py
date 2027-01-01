@@ -16,6 +16,18 @@ class OfferRepository:
         product.price = collected.price
         product.image_url = collected.image_url
         product.affiliate_url = collected.affiliate_url
+        observed_meta = {
+            "commission_rate": collected.commission_rate,
+            "sales": collected.sales,
+            "rating": collected.rating,
+            "discount_percent": collected.discount_percent,
+            "shop_name": collected.shop_name,
+            "shop_id": collected.shop_id,
+            "product_url": collected.product_url,
+        }
+        merged_meta = dict(product.meta_json or {})
+        merged_meta.update({key: value for key, value in observed_meta.items() if value is not None})
+        product.meta_json = merged_meta
         offer = Offer(product=product, price=collected.price, currency="BRL")
         session.add(offer)
         session.flush()

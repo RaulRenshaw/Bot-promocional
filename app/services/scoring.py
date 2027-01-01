@@ -1,6 +1,7 @@
 """Deterministic, evidence-based offer evaluation."""
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -27,7 +28,10 @@ def _valid_https_url(value: str | None) -> bool:
 
 
 def _tokens(value: str) -> set[str]:
-    return set(re.findall(r"[\w]+", value.casefold()))
+    # Sem acento na comparação: "mecânico" no anúncio precisa casar com "mecanico" da busca.
+    folded = unicodedata.normalize("NFKD", value.casefold())
+    folded = "".join(char for char in folded if not unicodedata.combining(char))
+    return set(re.findall(r"[\w]+", folded))
 
 
 def evaluate_offer(
