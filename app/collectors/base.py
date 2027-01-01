@@ -17,6 +17,8 @@ class Offer:
     shop_name: str | None = None
     shop_id: str | None = None
     product_url: str | None = None
+    original_price: float | None = None
+    sold_quantity: int | None = None
 
 class Collector(Protocol):
     def search(self, keyword: str) -> list[Offer]: ...
